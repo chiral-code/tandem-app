@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#1B1E22</color>
+    <color name="icon_background">#282B30</color>
+    <color name="icon_gold">#EBBA45</color>
+    <color name="icon_sand">#F3EBDD</color>
+    <!-- The Custom theme's accents, for the home screen icon. Same values as Palette. -->
+    <color name="icon_sage">#8DBA8F</color>
+    <color name="icon_teal">#6CB8AE</color>
+    <color name="icon_periwinkle">#7F9FD6</color>
+    <color name="icon_lavender">#A894CC</color>
+    <color name="icon_peach">#E8A98A</color>
+    <color name="icon_butter">#EDD67F</color>
+</resources>

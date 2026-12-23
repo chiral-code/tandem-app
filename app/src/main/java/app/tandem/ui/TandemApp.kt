@@ -1,0 +1,481 @@
+package app.tandem.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import app.tandem.ui.components.LineIcons
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.tandem.BuildConfig
+import app.tandem.core.game.Game
+import app.tandem.ui.debug.CueTourScreen
+import app.tandem.core.game.GameFormatter
+import app.tandem.core.game.Position
+import app.tandem.core.game.Slots
+import app.tandem.core.game.isJustColor
+import app.tandem.core.program.ProgramLimits
+import app.tandem.core.progress.CheckUp
+import app.tandem.ui.progress.CheckUpScreen
+import app.tandem.ui.progress.CheckUpViewModel
+import app.tandem.core.session.Suggestion
+import app.tandem.data.CountBy
+import app.tandem.data.GentleSteps
+import app.tandem.data.Settings
+import app.tandem.ui.screens.AdjustedScreen
+import app.tandem.ui.screens.BeforeStartScreen
+import app.tandem.ui.screens.CheckInScreen
+import app.tandem.ui.screens.ClearPathScreen
+import app.tandem.ui.screens.GameSetupScreen
+import app.tandem.ui.screens.PickGameScreen
+import app.tandem.ui.screens.CreditsScreen
+import app.tandem.ui.screens.HomeScreen
+import app.tandem.ui.screens.LibraryScreen
+import app.tandem.ui.screens.LogScreen
+import app.tandem.ui.screens.SettingsScreen
+import app.tandem.ui.screens.SetupColorsScreen
+import app.tandem.ui.screens.SetupFontScreen
+import app.tandem.ui.screens.SetupLevelScreen
+import app.tandem.ui.screens.SetupMoveScreen
+import app.tandem.ui.screens.PrivacyScreen
+import app.tandem.ui.clinic.ClinicScreen
+import app.tandem.ui.clinic.LocalLimits
+import app.tandem.ui.components.FitText
+import app.tandem.ui.screens.WelcomeScreen
+import app.tandem.ui.screens.greetingLine
+import app.tandem.ui.session.SessionScreen
+import app.tandem.ui.session.SessionViewModel
+import app.tandem.ui.session.SummaryScreen
+import app.tandem.ui.theme.StageColors
+import app.tandem.ui.theme.TandemTheme
+
+private object Routes {
+    const val WELCOME = "welcome"
+    const val SETUP_FONT = "setup_font"
+    const val SETUP_LEVEL = "setup_level"
+    const val SETUP_MOVE = "setup_move"
+    const val SETUP_COLORS = "setup_colors"
+    const val PRIVACY = "privacy"
+    const val PRIVACY_AGAIN = "privacy_again"
+    const val HOME = "home"
+    const val BEFORE_START = "before_start"
+    const val MOVES = "moves"
+    const val LOG = "log"
+    const val SETTINGS = "settings"
+    const val CREDITS = "credits"
+    const val CUE_TOUR = "cue_tour"
+    const val CLINIC = "clinic"
+    const val CHECK_UP = "check_up"
+    const val GAMES = "games"
+    const val GAME_SETUP = "game_setup"
+    const val CLEAR_PATH = "clear_path"
+    const val PICK = "pick/{slot}"
+    const val CHECK_IN = "check_in"
+    const val ADJUSTED = "adjusted"
+    const val SESSION = "session"
+    const val SUMMARY = "summary"
+}
+
+private data class Tab(val route: String, val label: String, val icon: LineIcons.Pair)
+
+private val tabs = listOf(
+    Tab(Routes.HOME, "Home", LineIcons.Home),
+    Tab(Routes.MOVES, "Moves", LineIcons.Moves),
+    Tab(Routes.LOG, "Log", LineIcons.Log),
+    Tab(Routes.SETTINGS, "Settings", LineIcons.Settings),
+)
+
+@Composable
+fun TandemApp(app: AppViewModel = viewModel(), session: SessionViewModel = viewModel()) {
+    // Each time the app comes to the front, the home character may say hello once.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) app.appOpened()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val settings by app.settings.collectAsStateWithLifecycle()
+    val s = settings ?: return // first read from disk; the window background shows meanwhile
+    val program by app.program.collectAsStateWithLifecycle()
+    TandemTheme(s) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalLimits provides (program?.limits ?: ProgramLimits.NONE)) {
+        // Surface sets the content color, so icons follow the theme's ink color.
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            AppNav(app, session, s)
+        }
+        }
+    }
+}
+
+@Composable
+private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
+    val nav = rememberNavController()
+    val moves by app.moves.collectAsStateWithLifecycle()
+    val log by app.log.collectAsStateWithLifecycle()
+    val moveMap = moves.associateBy { it.id }
+    val context = LocalContext.current
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun micGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+    val backStack by nav.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route
+    val showTabs = tabs.any { it.route == current }
+
+    val savedGames by app.savedGames.collectAsStateWithLifecycle()
+    val nextDayDue by app.nextDayDue.collectAsStateWithLifecycle()
+
+    fun afterCheckIn() {
+        val today = app.today.value
+        if (today != null && (today.changes.isNotEmpty() || today.offerMoreChallenge)) {
+            nav.navigate(Routes.ADJUSTED)
+        } else {
+            startSession(app, session, s, moveMap, micGranted())
+            nav.navigate(Routes.SESSION) { popUpTo(Routes.HOME) }
+        }
+    }
+
+    // Set when someone comes through Before we begin, so a skipped check-in is not asked again.
+    var askedBeforeStart by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+
+    /** A check-in already given today is used as is, so nobody is asked twice. */
+    fun afterClearPath() {
+        val done = app.todayCheckIn()?.takeIf { it.energy != null || it.fog != null }
+        if (done != null || askedBeforeStart) {
+            app.checkIn(done?.energy, done?.fog, save = false)
+            afterCheckIn()
+        } else {
+            nav.navigate(Routes.CHECK_IN)
+        }
+    }
+
+    /** From the Games screen or a saved game: a quick look around for Game Room on the move, then the check-in. */
+    fun startGame(game: Game, position: Position, countBy: CountBy) {
+        if (countBy == CountBy.VOICE && !micGranted()) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        if (game == Game.GAME_ROOM && position != Position.SEATED) nav.navigate(Routes.CLEAR_PATH) else afterClearPath()
+    }
+
+    fun playSaved(g: app.tandem.data.SavedGame) {
+        app.playSaved(g) { startGame(g.setup.game, s.position, s.countBy) }
+    }
+
+    AppIconFollowsColor(s, busy = backStack?.destination?.route in setOf(Routes.SESSION, Routes.SUMMARY, Routes.CHECK_UP))
+
+    Column(Modifier.fillMaxSize()) {
+        // No transitions between screens: nothing slides, fades or moves.
+        NavHost(
+            navController = nav,
+            startDestination = when {
+                !s.onboarded -> Routes.WELCOME
+                !s.privacySeen -> Routes.PRIVACY // set up before the privacy page existed: shown once
+                else -> Routes.HOME
+            },
+            modifier = Modifier.weight(1f),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) {
+            composable(Routes.WELCOME) { WelcomeScreen(onSetUp = { nav.navigate(Routes.PRIVACY) }) }
+            composable(Routes.PRIVACY) {
+                PrivacyScreen(onContinue = {
+                    app.updateSettings { it.copy(privacySeen = true) }
+                    if (s.onboarded) nav.navigate(Routes.HOME) { popUpTo(0) } else nav.navigate(Routes.SETUP_FONT)
+                })
+            }
+            composable(Routes.PRIVACY_AGAIN) { PrivacyScreen(onContinue = { nav.popBackStack() }) }
+            composable(Routes.SETUP_FONT) {
+                SetupFontScreen(s, app::updateSettings, onNext = { nav.navigate(Routes.SETUP_COLORS) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.SETUP_COLORS) {
+                SetupColorsScreen(s, app::updateSettings, onNext = { nav.navigate(Routes.SETUP_MOVE) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.SETUP_MOVE) {
+                SetupMoveScreen(s, app::updateSettings, onNext = { nav.navigate(Routes.SETUP_LEVEL) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.SETUP_LEVEL) {
+                SetupLevelScreen(
+                    s, moves, app::updateSettings,
+                    onFinish = {
+                        // Going through it again from Settings ends back in Settings.
+                        val again = s.onboarded && nav.popBackStack(Routes.SETTINGS, inclusive = false)
+                        app.updateSettings { it.copy(onboarded = true) }
+                        if (!again) nav.navigate(Routes.HOME) { popUpTo(0) }
+                    },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.HOME) {
+                HomeScreen(
+                    s,
+                    onStart = {
+                        askedBeforeStart = false
+                        nav.navigate(Routes.BEFORE_START)
+                    },
+                    greet = app.greetPending.collectAsStateWithLifecycle().value,
+                    onGreeted = { app.greeted(greetingLine(s.name), spoken = s.affirmation) },
+                )
+            }
+            composable(Routes.BEFORE_START) {
+                val goal by app.todayGoal.collectAsStateWithLifecycle()
+                BeforeStartScreen(
+                    log = log,
+                    goal = goal,
+                    onArriving = app::saveArriving,
+                    onGoal = app::setTodayGoal,
+                    onContinue = {
+                        askedBeforeStart = true
+                        nav.navigate(Routes.GAMES)
+                    },
+                    onBack = { nav.popBackStack() },
+                    nextDayDue = nextDayDue,
+                    onNextDay = app::answerNextDay,
+                    onAcceptSuggestion = { sug -> applySuggestion(app, sug) },
+                )
+            }
+            composable(Routes.MOVES) {
+                LibraryScreen(
+                    moves, s.moveLevel, s.levelOptions, s.moveAbilities, pickFor = null, onPick = {}, onBack = null,
+                    onAddMove = app::addCustomMove, onDeleteMove = app::deleteCustomMove,
+                )
+            }
+            composable(Routes.LOG) {
+                val limits = LocalLimits.current
+                LogScreen(
+                    log,
+                    // A program that keeps rounds under a minute doesn't fit a check-up.
+                    onCheckUp = if ((limits.maxRoundSec ?: CheckUp.PART_SEC) >= CheckUp.PART_SEC) ({ nav.navigate(Routes.CHECK_UP) }) else null,
+                    plannedPerWeek = limits.sessionsPerWeek,
+                    profileCode = app.reportCode.collectAsStateWithLifecycle().value,
+                )
+            }
+            composable(Routes.CHECK_UP) {
+                val limits = LocalLimits.current
+                val check: CheckUpViewModel = viewModel()
+                androidx.compose.runtime.LaunchedEffect(moves.isNotEmpty()) { if (moves.isNotEmpty()) check.open(s, moveMap, limits.minRestSec) }
+                CheckUpScreen(check, s.colorBlindPalette, onSave = app::saveCheckUp, onLeave = { nav.popBackStack() })
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    s, moves, app::updateSettings,
+                    onCredits = { nav.navigate(Routes.CREDITS) },
+                    onDeleteAll = {
+                        app.deleteAllData()
+                        nav.navigate(Routes.WELCOME) { popUpTo(0) }
+                    },
+                    onPrivacy = { nav.navigate(Routes.PRIVACY_AGAIN) },
+                    onSetUpAgain = { nav.navigate(Routes.SETUP_FONT) },
+                    program = app.program.collectAsStateWithLifecycle().value,
+                    onUseProgram = app::setOwnProgram,
+                    onClinic = { nav.navigate(Routes.CLINIC) },
+                    onCueTour = if (BuildConfig.DEBUG) ({ nav.navigate(Routes.CUE_TOUR) }) else null,
+                )
+            }
+            composable(Routes.CLINIC) {
+                ClinicScreen(
+                    vm = viewModel(),
+                    moves = moves,
+                    // The next person starts from their own Home, or their own setup if they are new.
+                    onSwitch = { id ->
+                        app.switchProfile(id) {
+                            nav.navigate(if (app.settings.value?.onboarded == true) Routes.HOME else Routes.WELCOME) { popUpTo(0) }
+                        }
+                    },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.CREDITS) { CreditsScreen(onBack = { nav.popBackStack() }) }
+            if (BuildConfig.DEBUG) {
+                composable(Routes.CUE_TOUR) {
+                    CueTourScreen(s.colorBlindPalette, s.paceSec, onBack = { nav.popBackStack() })
+                }
+            }
+            composable(Routes.GAMES) {
+                PickGameScreen(
+                    s, app::updateSettings,
+                    onNext = { nav.navigate(Routes.GAME_SETUP) },
+                    onBack = { nav.popBackStack() },
+                    savedGames = savedGames,
+                    onPlaySaved = ::playSaved,
+                    onRenameSaved = app::renameGame,
+                    onDeleteSaved = app::deleteGame,
+                    moves = moveMap,
+                    onAddGame = { g -> app.saveGame(g.name, g.setup) },
+                )
+            }
+            composable(Routes.GAME_SETUP) {
+                GameSetupScreen(
+                    s, moveMap, app::updateSettings,
+                    onPickMove = { slot -> nav.navigate("pick/$slot") },
+                    onStart = { startGame(s.game, s.position, s.countBy) },
+                    onBack = { nav.popBackStack() },
+                    savedGames = savedGames,
+                    onSaveGame = app::saveGame,
+                    onStartTapped = app::startChime,
+                )
+            }
+            composable(Routes.CLEAR_PATH) {
+                ClearPathScreen(
+                    onContinue = { afterClearPath() },
+                    onSeated = {
+                        app.updateSettings { it.copy(position = Position.SEATED) }
+                        afterClearPath()
+                    },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.PICK) { entry ->
+                val slot = entry.arguments?.getString("slot")?.toIntOrNull()?.coerceIn(0, Slots.MAX_PAIRS - 1) ?: 0
+                val key = Slots.build(Slots.MAX_PAIRS)[slot].let { GameFormatter.exerciseKeyWords(s.game, s.gameOptions, it, s.cueLook) }
+                val limits = LocalLimits.current
+                LibraryScreen(
+                    moves.filter { limits.allowsMove(it.id) }, s.moveLevel, s.levelOptions, s.moveAbilities, pickFor = key,
+                    pickFace = Slots.build(Slots.MAX_PAIRS)[slot].let { GameFormatter.keyFace(s.game, s.gameOptions, it, s.game.isJustColor(s.gameOptions, s.cueLook)) }
+                        .takeIf { s.game != Game.COUNT_RECALL },
+                    colorBlind = s.colorBlindPalette,
+                    onPick = { m ->
+                        app.updateSettings { it.copy(slotMoves = it.slotMoves.toMutableList().also { list -> list[slot] = m.id }) }
+                        nav.popBackStack()
+                    },
+                    onBack = { nav.popBackStack() },
+                    onAddMove = if (limits.moves == null) app::addCustomMove else null,
+                )
+            }
+            composable(Routes.CHECK_IN) {
+                CheckInScreen(
+                    onContinue = { energy, fog ->
+                        app.checkIn(energy, fog)
+                        afterCheckIn()
+                    },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.ADJUSTED) {
+                val today = app.today.collectAsStateWithLifecycle().value
+                if (today != null) {
+                    AdjustedScreen(
+                        today,
+                        onStart = { useUsual, addReps, lighter ->
+                            if (useUsual) app.useUsualPlan() else app.useAdjustedPlan()
+                            if (addReps) app.addRepsChallengeToday()
+                            if (lighter) app.playLighterGameToday()
+                            startSession(app, session, s, moveMap, micGranted())
+                            nav.navigate(Routes.SESSION) { popUpTo(Routes.HOME) }
+                        },
+                        onBack = { nav.popBackStack() },
+                    )
+                } else {
+                    HomeInstead(nav)
+                }
+            }
+            composable(Routes.SESSION) {
+                if (session.ui.collectAsStateWithLifecycle().value == null) HomeInstead(nav)
+                SessionScreen(session, onFinished = {
+                    nav.navigate(Routes.SUMMARY) { popUpTo(Routes.HOME) }
+                })
+            }
+            composable(Routes.SUMMARY) {
+                if (session.ui.collectAsStateWithLifecycle().value == null) HomeInstead(nav)
+                // The session ends where it happened: on the same dim stage, whatever the theme.
+                StageColors {
+                    SummaryScreen(
+                        session, s,
+                        onSave = app::saveSession,
+                        onAcceptSuggestion = { sug -> applySuggestion(app, sug) },
+                        onDone = { nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } } },
+                        played = app.playedGames(),
+                        history = log.sessions,
+                    )
+                }
+            }
+        }
+        if (showTabs) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                tabs.forEach { t ->
+                    NavigationBarItem(
+                        selected = current == t.route,
+                        onClick = { nav.switchTab(t.route) },
+                        icon = { Icon(t.icon.forState(current == t.route), contentDescription = null) },
+                        label = { FitText(t.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Android can close the app while it is out of sight, then reopen it on the screen it was showing.
+ * A session doesn't outlive that, so its screens would be empty: go Home instead.
+ */
+@Composable
+private fun HomeInstead(nav: NavHostController) {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+    }
+}
+
+private fun NavHostController.switchTab(route: String) {
+    navigate(route) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+private fun startSession(
+    app: AppViewModel,
+    session: SessionViewModel,
+    s: Settings,
+    moves: Map<String, app.tandem.core.moves.Move>,
+    micGranted: Boolean,
+) {
+    val now = app.settings.value ?: s
+    val plan = (app.sessionPlan ?: app.usualPlan(now)).copy(goal = app.goalForToday())
+    session.start(plan, now, moves, micGranted)
+}
+
+/** Only runs after the person taps yes on the suggestion. */
+private fun applySuggestion(app: AppViewModel, sug: Suggestion) {
+    when (sug) {
+        is Suggestion.TryNewGame -> app.updateSettings { it.copy(game = sug.game) }
+        Suggestion.TryRepsChallenge -> app.updateSettings { it.copy(repsChallenge = true) }
+        is Suggestion.LighterGame -> app.updateSettings { it.copy(game = sug.game) }
+        Suggestion.RepsOff -> app.updateSettings { it.copy(repsChallenge = false) }
+        is Suggestion.Step -> app.updateSettings { GentleSteps.apply(it, sug) }
+        Suggestion.None -> Unit
+    }
+}

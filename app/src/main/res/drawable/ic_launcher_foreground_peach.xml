@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo: the same loop in peach, for the Custom theme. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.118"
+        android:scaleY="0.118"
+        android:translateX="17.42"
+        android:translateY="22.14">
+        <path
+            android:pathData="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298"
+            android:strokeWidth="30"
+            android:strokeColor="@color/icon_peach"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+    </group>
+</vector>

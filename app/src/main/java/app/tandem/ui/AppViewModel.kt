@@ -1,0 +1,328 @@
+package app.tandem.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.tandem.audio.Chime
+import app.tandem.audio.Speaker
+import app.tandem.core.checkin.Afterward
+import app.tandem.core.checkin.CheckIn
+import app.tandem.core.checkin.NextDay
+import app.tandem.core.session.Suggestion
+import app.tandem.core.checkin.Energy
+import app.tandem.core.checkin.Feeling
+import app.tandem.core.checkin.Fog
+import app.tandem.core.game.Game
+import app.tandem.core.log.LogData
+import app.tandem.core.log.SessionRecord
+import app.tandem.core.moves.CustomMove
+import app.tandem.core.moves.CustomMoves
+import app.tandem.core.moves.Move
+import app.tandem.data.CustomMoveStore
+import app.tandem.core.session.AdjustedPlan
+import app.tandem.core.session.DayAdjuster
+import app.tandem.core.session.SessionGoal
+import app.tandem.core.session.SessionPlan
+import app.tandem.data.LogRepository
+import app.tandem.data.MoveRepository
+import app.tandem.data.Settings
+import app.tandem.data.SettingsRepository
+import app.tandem.data.GameSetup
+import app.tandem.data.SavedGame
+import app.tandem.data.SavedGames
+import app.tandem.data.StorageProvider
+import app.tandem.data.ClinicRepository
+import app.tandem.data.InUse
+import app.tandem.data.Program
+import app.tandem.data.allowed
+import app.tandem.data.apply
+import app.tandem.core.program.ProgramLimits
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** App-wide state: settings, the private log, the move library and today's plan. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val settingsRepo = SettingsRepository(app)
+    val logRepo = LogRepository(app)
+    val moveRepo = MoveRepository(app)
+
+    /** The profile in use, its settings and its program. Null until the first read from disk. */
+    private val inUse = MutableStateFlow<InUse?>(null)
+
+    /** Changes shown but not saved yet. What comes back from disk meanwhile is already out of date. */
+    private var saving = 0
+    private var fromDisk: InUse? = null
+
+    /** Always inside the program, if there is one. Null at first, so the first frame is never the wrong theme. */
+    val settings: StateFlow<Settings?> = inUse.map { it?.settings }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val program: StateFlow<Program?> = inUse.map { it?.program }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val limits: ProgramLimits get() = inUse.value?.program?.limits ?: ProgramLimits.NONE
+
+    val clinicRepo = ClinicRepository(app)
+
+    /** Behind the PIN only. Runs [then] once the next person's own settings are the ones on screen. */
+    fun switchProfile(id: Long, then: () -> Unit) {
+        viewModelScope.launch {
+            // Anything still being saved belongs to the last person, so it is finished first.
+            while (saving > 0) kotlinx.coroutines.delay(20)
+            clinicRepo.switchTo(id)
+            inUse.first { it?.profileId == id }
+            _today.value = null
+            sessionPlan = null
+            _todayGoal.value = null
+            then()
+        }
+    }
+
+    /** Someone's own program, from a code. Never replaces one set behind the PIN. */
+    fun setOwnProgram(limits: ProgramLimits) {
+        viewModelScope.launch { clinicRepo.clinic().setOwnProgram(clinicRepo.profileInUse(), limits) }
+    }
+
+    val log: StateFlow<LogData> = logRepo.data
+
+    private val baseMoves = MutableStateFlow<List<Move>>(emptyList())
+
+    /** Someone's own moves, newest last. */
+    val customMoves: StateFlow<List<CustomMove>> = kotlinx.coroutines.flow.flow {
+        val s = StorageProvider.get(getApplication())
+        emitAll(s.profile.flatMapLatest { CustomMoveStore(s.db.customMoves(), it).moves })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Their own moves first, then the Tandem set and the imported library. */
+    val moves: StateFlow<List<Move>> = kotlinx.coroutines.flow.combine(baseMoves, customMoves) { base, own ->
+        own.map(CustomMoves::toMove) + base
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _today = MutableStateFlow<AdjustedPlan?>(null)
+    val today: StateFlow<AdjustedPlan?> = _today.asStateFlow()
+
+    /** The plan the next session uses. */
+    var sessionPlan: SessionPlan? = null
+        private set
+
+    init {
+        viewModelScope.launch {
+            settingsRepo.inUse.collect {
+                fromDisk = it
+                if (saving == 0) inUse.value = it
+            }
+        }
+        viewModelScope.launch { logRepo.load() }
+        viewModelScope.launch { baseMoves.value = moveRepo.all() }
+    }
+
+    /** True when the app has just opened and the home character hasn't said hello yet. */
+    private val _greetPending = MutableStateFlow(false)
+    val greetPending: StateFlow<Boolean> = _greetPending.asStateFlow()
+
+    private var speaker: Speaker? = null
+
+    /** Called each time the app comes to the front. */
+    fun appOpened() { _greetPending.value = true }
+
+    private var chimeJob: Job? = null
+
+    /** The soft chime for "Start the game", if it is switched on. It rings out while the next screen opens, and never twice at once. */
+    fun startChime() {
+        if (settings.value?.chime != true || chimeJob?.isActive == true) return
+        chimeJob = viewModelScope.launch { Chime.play() }
+    }
+
+    /** The home screen has greeted; [spoken] when the line should also be said aloud. */
+    fun greeted(line: String, spoken: Boolean) {
+        _greetPending.value = false
+        if (spoken) (speaker ?: Speaker(getApplication()).also { speaker = it }).say(line)
+    }
+
+    override fun onCleared() {
+        speaker?.shutdown()
+    }
+
+    fun updateSettings(transform: (Settings) -> Settings) {
+        // Shown right away, so quick taps on plus and minus each count, then saved in order.
+        inUse.update { it?.copy(settings = limits.apply(transform(it.settings))) }
+        saving++
+        viewModelScope.launch {
+            try {
+                settingsRepo.update(transform)
+            } finally {
+                saving--
+                if (saving == 0 && fromDisk?.profileId != inUse.value?.profileId) inUse.value = fromDisk
+            }
+        }
+    }
+
+    fun usualPlan(s: Settings) = limits.limit(s.usualPlan())
+
+    /** Saved games, oldest first. */
+    val savedGames: StateFlow<List<SavedGame>> = kotlinx.coroutines.flow.flow {
+        val s = StorageProvider.get(getApplication())
+        emitAll(s.profile.flatMapLatest { SavedGames(s.db.savedGames(), it).games })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private suspend fun store(): SavedGames {
+        val s = StorageProvider.get(getApplication())
+        return SavedGames(s.db.savedGames(), s.profileId)
+    }
+
+    private suspend fun customStore(): CustomMoveStore {
+        val s = StorageProvider.get(getApplication())
+        return CustomMoveStore(s.db.customMoves(), s.profileId)
+    }
+
+    fun addCustomMove(move: CustomMove) {
+        viewModelScope.launch { customStore().add(move) }
+    }
+
+    /** Keys that used the move go back to their gentle starting move. */
+    fun deleteCustomMove(id: Long) {
+        val moveId = CustomMoves.idFor(id)
+        viewModelScope.launch {
+            customStore().delete(id)
+            settingsRepo.update { s ->
+                s.copy(slotMoves = s.slotMoves.mapIndexed { i, m -> if (m == moveId) app.tandem.core.moves.SlotDefaults.moves[i] else m })
+            }
+        }
+    }
+
+    private val nextDayRows = kotlinx.coroutines.flow.flow {
+        val s = StorageProvider.get(getApplication())
+        emitAll(s.profile.flatMapLatest { s.db.nextDay().observe(it) })
+    }
+
+    /** The session day to ask "How did yesterday's session sit with you?" about, or null. */
+    val nextDayDue: StateFlow<String?> = kotlinx.coroutines.flow.combine(log, nextDayRows) { l, rows ->
+        NextDay.due(LocalDate.now(), l.sessions.map { it.date }, rows.map { it.sessionDate })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Saves the answer (null when skipped) and returns any gentler-next-time offer. */
+    fun answerNextDay(sessionDate: String, answer: Afterward?): Suggestion {
+        viewModelScope.launch {
+            val s = StorageProvider.get(getApplication())
+            s.db.nextDay().put(app.tandem.data.db.NextDayEntity(s.profileId, sessionDate, answer?.name, System.currentTimeMillis()))
+        }
+        val st = settings.value ?: return Suggestion.None
+        return limits.allowed(NextDay.suggestion(answer, st.game, st.repsChallenge), st)
+    }
+
+    fun saveGame(name: String, setup: GameSetup) {
+        viewModelScope.launch { if (store().matching(setup) == null) store().save(name, setup) }
+    }
+
+    fun renameGame(id: Long, name: String) {
+        viewModelScope.launch { store().rename(id, name) }
+    }
+
+    fun deleteGame(id: Long) {
+        viewModelScope.launch { store().delete(id) }
+    }
+
+    /**
+     * Loads a saved game into the settings, then [then] once the settings show it, so the
+     * check-in and session that follow use it. The check-in still fits it to the day.
+     */
+    fun playSaved(game: SavedGame, then: () -> Unit) {
+        viewModelScope.launch {
+            settingsRepo.update { game.setup.applyTo(it) }
+            // Inside a program a saved game may load a little gentler than it was saved.
+            withTimeoutOrNull(2_000) { settings.first { it != null && GameSetup.from(limits.apply(game.setup.applyTo(it))).matches(GameSetup.from(it)) } }
+            then()
+        }
+    }
+
+    /** Games already played, from the private log. Used only to suggest something new. */
+    fun playedGames(): Set<Game> = log.value.sessions.mapNotNull { r -> Game.entries.firstOrNull { it.name == r.game } }.toSet()
+
+    /** Today's check-in, if one was saved (on Home or before a session). */
+    fun todayCheckIn(): CheckIn? = log.value.checkIns.filter { it.date == LocalDate.now().toString() }.maxByOrNull { it.savedAtMillis }
+
+    /** "How are you arriving today?" on Home. Saved as soon as it changes; one check-in per day. */
+    fun saveArriving(energy: Energy?, fog: Fog?, feelings: List<Feeling>) {
+        val record = CheckIn(LocalDate.now().toString(), energy, fog, feelings, System.currentTimeMillis())
+        viewModelScope.launch { logRepo.upsertCheckIn(record) }
+    }
+
+    /** "How much today?": a time or a number of cues. Only for today; null means neither. */
+    private val _todayGoal = MutableStateFlow<SessionGoal?>(null)
+    val todayGoal: StateFlow<SessionGoal?> = _todayGoal.asStateFlow()
+    private var goalDate = LocalDate.now()
+
+    fun setTodayGoal(goal: SessionGoal?) {
+        goalDate = LocalDate.now()
+        _todayGoal.value = goal
+    }
+
+    fun goalForToday(): SessionGoal? = if (goalDate == LocalDate.now()) _todayGoal.value else null
+
+    /** Save a check-in (if anything was picked) and fit today's session to it. Keeps any feeling words from Home. */
+    fun checkIn(energy: Energy?, fog: Fog?, save: Boolean = true) {
+        val s = settings.value ?: return
+        if (save && (energy != null || fog != null)) {
+            val feelings = todayCheckIn()?.feelings.orEmpty()
+            val record = CheckIn(LocalDate.now().toString(), energy, fog, feelings, System.currentTimeMillis())
+            viewModelScope.launch { logRepo.upsertCheckIn(record) }
+        }
+        val adjusted = limits.limit(DayAdjuster.adjust(usualPlan(s), energy, fog))
+        _today.value = adjusted
+        sessionPlan = adjusted.plan
+    }
+
+    fun useUsualPlan() {
+        settings.value?.let { sessionPlan = usualPlan(it) }
+    }
+
+    fun useAdjustedPlan() {
+        sessionPlan = _today.value?.plan
+    }
+
+    fun addRepsChallengeToday() {
+        sessionPlan = sessionPlan?.copy(repsChallenge = true)
+    }
+
+    /** Only after the person says yes on the "Adjusted for today" screen. Today only. */
+    fun playLighterGameToday() {
+        val g = _today.value?.lighterGame ?: return
+        // The lighter game is played plainly: its own cues, with no list to hold in mind.
+        sessionPlan = sessionPlan?.copy(game = g, listLength = 0, recall = false)?.sized()
+    }
+
+    fun saveCheckUp(r: app.tandem.core.progress.CheckUpResult) {
+        viewModelScope.launch { logRepo.addCheckUp(r) }
+    }
+
+    /** This profile's code, for a report, on a device with more than one. */
+    val reportCode: StateFlow<String?> = clinicRepo.state
+        .map { s -> s.profiles.takeIf { it.size > 1 }?.firstOrNull { it.id == s.inUse }?.code }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun saveSession(record: SessionRecord) {
+        viewModelScope.launch { logRepo.upsertSession(record) }
+    }
+
+    fun deleteAllData() {
+        viewModelScope.launch {
+            // On a device a clinician looks after, one person can only delete what is theirs.
+            val clinic = clinicRepo.clinic()
+            if (clinic.hasPin()) clinic.clear(clinicRepo.profileInUse()) else StorageProvider.wipe(getApplication())
+        }
+    }
+}

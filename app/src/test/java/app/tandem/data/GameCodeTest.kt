@@ -1,0 +1,154 @@
+package app.tandem.data
+
+import app.tandem.core.game.CountKind
+import app.tandem.core.game.CueLook
+import app.tandem.core.game.Game
+import app.tandem.core.game.GameGroup
+import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
+import app.tandem.core.game.PairDirection
+import app.tandem.core.game.PairKind
+import app.tandem.core.moves.AdaptiveSet
+import app.tandem.core.moves.RehabSet
+import app.tandem.core.moves.SlotDefaults
+import app.tandem.core.program.CodeText
+import app.tandem.core.program.ProgramCode
+import app.tandem.core.program.ProgramLimits
+import app.tandem.core.session.CuesMove
+import com.google.zxing.common.BitMatrix
+import com.google.zxing.qrcode.decoder.Decoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.random.Random
+
+class GameCodeTest {
+
+    private fun any(r: Random) = GameSetup.from(
+        Settings(
+            game = Game.entries.random(r),
+            gameOptions = GameOptions(
+                r.nextInt(2, 5), PairKind.entries.random(r), PairDirection.entries.random(r), r.nextInt(2, 8), r.nextInt(2, 5), r.nextInt(1, 3),
+                CountKind.entries.random(r), r.nextInt(3, 8), if (r.nextBoolean()) listOf("Window", "Couch") else emptyList(),
+            ),
+            slotMoves = ProgramLimits.SHARED_MOVES.shuffled(r).take(4),
+            slotReps = List(4) { r.nextInt(1, 16) },
+            pairHints = r.nextBoolean(), shufflePairs = r.nextBoolean(), repsChallenge = r.nextBoolean(),
+            cueVoice = CueVoice.entries.random(r), cueLook = CueLook.entries.random(r),
+            paceSec = r.nextInt(0, 9), cuesMove = CuesMove.entries.random(r), beatSec = r.nextInt(2, 9), roundSec = r.nextInt(4, 25) * 5,
+            recallGames = Game.entries.filter { r.nextBoolean() }.toSet(),
+        ),
+    )
+
+    @Test
+    fun everyGameReadsBackTheSame() {
+        val r = Random(7)
+        repeat(500) {
+            val g = DesignedGame("Morning ${it % 9}", any(r))
+            val back = GameCode.decode(GameCode.encode(g))!!
+            assertEquals(g.name, back.name)
+            assertTrue(back.setup.matches(g.setup))
+            assertTrue(back.setup.inWords { m -> m }.size >= 4)
+        }
+    }
+
+    @Test
+    fun theTwoKindsOfCodeAreNeverMixedUp() {
+        val game = GameCode.encode(DesignedGame("A", GameSetup.from(Settings())))
+        assertNull(ProgramCode.decode(game))
+        assertNull(GameCode.decode(ProgramCode.encode(ProgramLimits(maxPairs = 2))))
+        assertNull(GameCode.decode(game.dropLast(5)))
+        assertNull(GameCode.decode(""))
+    }
+
+    @Test
+    fun aMadeUpCodeCannotSetUpAnythingTheAppWouldNot() {
+        fun code(json: String) = CodeText.encode(GameCode.PREFIX, json.toByteArray())
+        val g = GameCode.decode(
+            code(
+                """{"name":"  Too\\n long ${"x".repeat(90)}","setup":{"game":"SEQUENCE","gameOptions":{"pairs":99,"sequenceLength":50,"spots":["${"y".repeat(400)}"]},
+                "moves":["custom_9","jump_off_roof"],"pairHints":true,"shufflePairs":false,"repsChallenge":false,"cueVoice":"SCREEN","paceSec":-3,"reps":[900],"beatSec":0,"cuesMove":"ON_A_BEAT","roundSec":99999}}""",
+            ),
+        )!!
+        assertTrue(g.name.length <= SavedGames.NAME_MAX)
+        assertEquals(4, g.setup.pairs)
+        assertEquals(7, g.setup.gameOptions.sequenceLength)
+        assertEquals(SlotDefaults.moves, g.setup.moves)
+        assertEquals(15, g.setup.reps.first())
+        assertEquals(0, g.setup.paceSec)
+        assertEquals(2, g.setup.beatSec)
+        assertEquals(120, g.setup.roundSec)
+        assertNull(GameCode.decode(code("{}")))
+        assertNull(GameCode.decode(code("""{"setup":{"game":"NO_SUCH_GAME"}}""")))
+    }
+
+    @Test
+    fun yourOwnMovesStayBehind() {
+        val s = GameSetup.from(Settings(slotMoves = listOf("custom_4", "squat", "march", "toe_taps")))
+        assertTrue(GameCode.leavesMovesBehind(s))
+        assertFalse(GameCode.encode(DesignedGame("x", s)).isEmpty())
+        assertEquals(listOf(SlotDefaults.moves[0], "squat", "march"), GameCode.decode(GameCode.encode(DesignedGame("x", s)))!!.setup.moves)
+    }
+
+    // ---- The webpage: web/game-designer.html
+
+    private val page = File("../web/game-designer.html")
+
+    /** What the page needs to know about the app. Written here once, so the two can't drift apart unnoticed. */
+    private fun facts(): JsonObject = buildJsonObject {
+        put("groups", buildJsonArray { GameGroup.entries.forEach { g -> add(buildJsonObject { put("id", g.name); put("title", g.title); put("detail", g.detail) }) } })
+        put("games", buildJsonArray {
+            Game.entries.forEach { g -> add(buildJsonObject { put("id", g.name); put("title", g.title); put("group", g.group.name); put("detail", g.detail); put("challenge", g.challenge); put("voiceOnly", g.canBeVoiceOnly) }) }
+        })
+        put("moves", buildJsonArray {
+            (RehabSet.all + AdaptiveSet.all).distinctBy { it.id }.forEach { m -> add(buildJsonObject { put("id", m.id); put("name", m.name); put("line", m.line); put("seated", m.seatedOption); put("effort", m.effort.word) }) }
+        })
+        put("colors", buildJsonArray { KeyColor.entries.forEach { c -> add(buildJsonObject { put("word", c.word); put("fill", "#%06X".format(c.argb and 0xFFFFFF)); put("shade", "#%06X".format(c.shade and 0xFFFFFF)) }) } })
+    }
+
+    @Test
+    fun thePageKnowsTheSameGamesMovesAndColorsAsTheApp() {
+        File("build/designer-facts.json").apply { parentFile?.mkdirs() }.writeText(facts().toString())
+        if (!page.exists()) return
+        val html = page.readText()
+        val inPage = html.substringAfter("<script type=\"application/json\" id=\"facts\">").substringBefore("</script>")
+        assertEquals("run this test, then copy build/designer-facts.json into the page", facts(), Json.parseToJsonElement(inPage).jsonObject)
+    }
+
+    @Test
+    fun codesFromThePageReadInTheApp() {
+        val samples = File("src/test/resources/designer-codes.json")
+        // Codes the app makes, for the page's own check.
+        File("build/app-codes.json").writeText(
+            buildJsonArray {
+                val r = Random(11)
+                repeat(40) { i -> DesignedGame("App game $i", any(r)).let { g -> add(buildJsonObject { put("code", GameCode.encode(g)); put("name", g.name); put("game", g.setup.game.name); put("words", buildJsonArray { GameCode.decode(GameCode.encode(g))!!.setup.inWords { m -> (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == m }?.name }.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }) }) } }
+            }.toString(),
+        )
+        if (!samples.exists()) return
+        val list = Json.parseToJsonElement(samples.readText()).jsonArray
+        assertTrue(list.size >= 13)
+        list.map { it.jsonObject }.forEach { o ->
+            val g = GameCode.decode(o.getValue("code").jsonPrimitive.content)
+            assertNotNull(o.toString(), g)
+            assertEquals(o.getValue("name").jsonPrimitive.content, g!!.name)
+            assertEquals(o.getValue("words").jsonArray.map { it.jsonPrimitive.content }, g.setup.inWords { m -> (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == m }?.name })
+            // The QR picture the page draws holds the same text.
+            val rows = o.getValue("qr").jsonArray.map { it.jsonPrimitive.content }
+            val bits = BitMatrix(rows.size).apply { rows.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c == '1') set(x, y) } } }
+            assertEquals(o.getValue("code").jsonPrimitive.content, Decoder().decode(bits).text)
+        }
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "checkIns": [
+    { "date": "2026-11-30", "energy": "LOW", "fog": "FOGGY", "savedAtMillis": 1764500000000 },
+    { "date": "2026-12-01", "energy": "SOME", "savedAtMillis": 1764590000000 },
+    { "date": "2026-12-19", "energy": "GOOD", "fog": "CLEAR", "feelings": ["RESTED", "CALM"], "savedAtMillis": 1766140000000 },
+    { "date": "2026-12-20", "fog": "A_BIT", "feelings": ["SORE"], "savedAtMillis": 1766230000000 }
+  ],
+  "sessions": [
+    {
+      "date": "2026-11-30", "roundsDone": 2, "roundsPlanned": 5, "cuesDone": 14,
+      "cueLevel": "EASY", "stoppedEarly": true, "savedAtMillis": 1764500100000
+    },
+    {
+      "date": "2026-12-19", "roundsDone": 5, "roundsPlanned": 5, "cuesDone": 38,
+      "game": "COLORED_SHAPES", "rating": "ABOUT_RIGHT", "savedAtMillis": 1766140100000,
+      "moves": ["Marching in place", "Side steps", "Heel raises"], "minutes": 11, "minutesPicked": 10
+    },
+    {
+      "date": "2026-12-20", "roundsDone": 0, "roundsPlanned": 4, "cuesDone": 3,
+      "game": "SEQUENCE", "stoppedEarly": true, "feltWorse": true, "rating": "TOO_MUCH",
+      "savedAtMillis": 1766230100000, "moves": ["Toe taps"], "minutes": 2, "aFieldFromLater": 1
+    }
+  ]
+}
