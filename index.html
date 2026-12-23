@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tandem: move and remember</title>
+<meta name="description" content="Tandem is an Android app that pairs gentle movement with memory cues. Every move has a seated version, nothing flashes, and everything stays on the phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1B1E22">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#F3ECE1,#1B1E22);--card:light-dark(#FBF7F0,#24282C);--ink:light-dark(#24282C,#F3ECE1);--soft:light-dark(#575C61,#B8B2A8);
+--line:light-dark(#CFC5B3,#45443F);--mark:light-dark(#74570F,#E8BA4C);--gold:#E8BA4C;--coal:#1B1E22;--sand:#F3ECE1;--tile:#F7F1E6;
+--stage:#232B38;--stageink:#F2F4F7;--stagesoft:#B9BDC4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,60px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(28px,4vw,40px);font-weight:700;letter-spacing:-.015em}
+h3{font-size:20px;font-weight:650}
+p{margin:0;max-width:62ch}
+a{color:var(--mark);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px;border-radius:6px}
+.band{padding:clamp(48px,7vw,96px) max(5vw,18px)}
+.in{max-width:1180px;margin:auto}
+.lead{font-size:19px;color:var(--soft);margin-top:14px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--gold);color:var(--coal);padding:10px 16px;z-index:2}
+
+/* The top is charcoal in both themes, like the app's icon. */
+.top{background:var(--coal);color:var(--sand);padding-top:20px}
+.top a{color:var(--sand)}.top :focus-visible{outline-color:var(--gold)}
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin-bottom:clamp(32px,5vw,64px)}
+nav a{text-decoration:none;padding-block:10px;font-size:16px}nav a:hover{text-decoration:underline}
+nav .name{display:flex;gap:12px;align-items:center;font-weight:700;font-size:20px;margin-right:auto}
+.hero{display:grid;gap:44px;align-items:center}
+.hero p{color:#CFC8BC}.hero .lead{font-size:20px}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 18px}
+.go a{display:inline-flex;align-items:center;min-height:52px;padding:10px 24px;border-radius:18px;border:1.5px solid #7D786D;text-decoration:none;font-weight:650}
+.go a:first-child{background:var(--gold);border-color:var(--gold);color:var(--coal)}
+.hero .note{font-size:15px}
+
+#stage{background:var(--stage);color:var(--stageink);border-radius:32px;padding:26px 22px 22px;text-align:center}
+#stage h2{font-size:18px;letter-spacing:0;font-weight:600}
+#stage p{color:var(--stagesoft);margin-inline:auto;font-size:16px}
+#cue{display:grid;place-items:center;width:min(100%,304px);aspect-ratio:1;margin:18px auto 14px;padding:12px;border-radius:50%;border:2px solid var(--stagesoft);background:none;color:inherit;font:inherit;cursor:pointer}
+#cue:focus-visible{outline:4px solid var(--gold);border-radius:50%}
+#cue>*{grid-area:1/1;opacity:0;transition:opacity .8s linear}#cue>.on{opacity:1}
+#cue svg{width:100%;height:100%;display:block}
+#cue .pic{width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+#cue .pic img{width:78%;max-height:62%;object-fit:contain}
+#words{font-size:21px;font-weight:600;line-height:1.35}
+#stage .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:48px}
+#stage .acts button{min-height:46px;border-radius:18px;border:1px solid var(--stagesoft);background:#364052;color:var(--stageink);font:inherit;font-size:16px;padding:8px 16px;cursor:pointer}
+#stage .acts button[aria-pressed=true]{border:2px solid var(--gold);padding:7px 15px}
+#pairs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:20px 0 0;padding:18px 0 0;border-top:1px solid #45516A;font-size:15px;line-height:1.3}
+#pairs svg{width:42px;height:42px;display:block;margin:0 auto 8px}
+
+.steps{display:grid;gap:28px;margin-top:40px;counter-reset:s;list-style:none;padding:0}
+.steps li{border-top:2px solid var(--mark);padding-top:18px}
+.steps p{color:var(--soft);margin-top:8px}
+
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:44px}
+.shots figure{margin:0}.shots img{border-radius:26px;border:1px solid var(--line);width:100%}
+.shots figcaption{margin-top:12px;font-size:16px;color:var(--soft)}
+
+.sit{background:light-dark(#E6EDE2,#20282A)}
+.moves{display:grid;gap:20px;margin-top:40px}
+.move{background:var(--tile);color:#24282C;border-radius:28px;padding:22px}
+.move h3{margin-bottom:14px}
+.move div{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
+.move figure{margin:0}.move img{width:100%;aspect-ratio:3/2;object-fit:contain}
+.move figcaption{margin-top:8px;font-size:15px;color:#575C61;text-align:center}
+
+.groups{display:grid;gap:36px 48px;margin-top:40px}
+.groups h3{color:var(--mark)}.groups section>p{color:var(--soft);margin-top:6px}
+dl{margin:14px 0 0}dt{font-weight:650;margin-top:14px}dd{margin:2px 0 0;color:var(--soft)}
+
+.promise{background:var(--gold);color:var(--coal)}
+.promise ul{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:26px 48px}
+.promise b{display:block;font-size:20px;line-height:1.25;margin-bottom:4px}
+.promise a{color:var(--coal)}.promise :focus-visible{outline-color:var(--coal)}
+.promise .but{margin-top:36px;padding-top:20px;border-top:1.5px solid #7A5F1B}
+
+.two{display:grid;gap:52px}
+.two .lead{margin-bottom:22px}
+.friends{display:flex;gap:18px;align-items:flex-end;margin-top:26px}
+.friends img{flex:1 1 0;max-height:190px;object-fit:contain}
+.dark{background:#171A1D;border-radius:28px;padding:24px 20px}
+.plain{padding-left:20px;margin:16px 0 0;color:var(--soft)}.plain li{margin-top:8px}
+
+footer{background:var(--coal);color:#CFC8BC}
+footer a{color:var(--sand)}footer p+p{margin-top:14px}footer strong{color:var(--sand)}
+footer :focus-visible{outline-color:var(--gold)}
+@media(max-width:560px){nav{gap:0 20px}nav .name{flex:1 0 100%}}
+@media(max-width:760px){.shots{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:calc(-1*max(5vw,18px));padding-inline:max(5vw,18px);padding-bottom:12px}.shots figure{flex:0 0 min(64vw,250px);scroll-snap-align:center}}
+@media(min-width:700px){.steps,.moves{grid-template-columns:repeat(3,minmax(0,1fr))}.groups,.promise ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:920px){.hero{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:700px) and (max-width:1000px){.moves{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="band top"><div class="in">
+<nav aria-label="Main">
+<a class="name" href="#main"><svg width="44" height="44" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="31" fill="#2A2E33"/><g transform="translate(17.42 22.14) scale(.118)"><path d="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298" fill="none" stroke="#E8BA4C" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Tandem</a>
+<a href="#games">Games</a><a href="#safety">Safety</a><a href="#clinicians">Clinicians</a><a href="game-designer.html">Design a game</a><a href="https://github.com/chiral-code/tandem-app">Code</a>
+</nav>
+<main id="main" class="hero">
+<div>
+<h1>Move and remember, at your own pace</h1>
+<p class="lead">Tandem is an Android app that pairs gentle movement with memory cues. A calm cue appears, you recall the exercise that goes with it, and you do it. Sitting or standing, rolling or walking.</p>
+<div class="go"><a href="game-designer.html">Design a game</a><a href="https://github.com/chiral-code/tandem-app">See the code</a></div>
+<p class="note">Tandem is still being built and isn't on Google Play yet. It is practice for moving and thinking together. It is not medical advice and does not treat any condition.</p>
+</div>
+<section id="stage" aria-labelledby="try">
+<h2 id="try">Try a cue</h2>
+<p>Do the exercise that goes with the shape, then tap the circle.</p>
+<button id="cue" type="button"><span class="face on"></span><span class="pic"></span><span id="words">Nice.<br>Next cue soon.</span></button>
+<div class="acts"><button id="show" type="button">Show the exercise</button><button id="sit" type="button" aria-pressed="false">Seated</button></div>
+<ul id="pairs" aria-label="Your pairs"></ul>
+<p id="say" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+</section>
+</main>
+</div></header>
+
+<section class="band"><div class="in">
+<h2>How a session goes</h2>
+<ol class="steps">
+<li><h3>Pair cues with exercises</h3><p>Pick a game, then choose which exercise goes with each color, shape, letter or picture. Two to four pairs is plenty.</p></li>
+<li><h3>Follow the cues</h3><p>See a cue or hear it. Recall its exercise, do it, then tap the circle or say "done". Forgot one? The answer is one tap away.</p></li>
+<li><h3>Rest as long as you like</h3><p>A round never starts by itself. On a tired or foggy day, tell Tandem and it slows down and simplifies.</p></li>
+</ol>
+<div class="shots" tabindex="0" role="group" aria-label="Pictures of the app">
+<figure><img src="img/home.webp" width="540" height="1105" alt="Tandem's Home screen: the logo, a greeting and one big round Start button."><figcaption>One button to begin</figcaption></figure>
+<figure><img src="img/games.webp" width="540" height="1105" alt="The Games screen, with games grouped by what they challenge."><figcaption>Games by what they challenge</figcaption></figure>
+<figure><img src="img/cue.webp" width="540" height="1105" alt="A cue in a session: one large colored circle with a shape inside, and a Stop button."><figcaption>One calm cue at a time</figcaption></figure>
+<figure><img src="img/rest.webp" width="540" height="1105" alt="The rest screen, which says to start when you are ready."><figcaption>Rest until you're ready</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band sit"><div class="in">
+<h2>Every move has a seated version</h2>
+<p class="lead">Use a chair, a wheelchair or your feet, and change your mind any time. Exercises start gentle, and you choose if you want more.</p>
+<div class="moves" id="moves"></div>
+</div></section>
+
+<section class="band" id="games"><div class="in">
+<h2>Thirteen games, none ranked</h2>
+<p class="lead">They're grouped by what they ask of you, not from easy to hard. Tandem may suggest a different one. It never moves you up by itself.</p>
+<div class="groups" id="groups"></div>
+</div></section>
+
+<section class="band promise" id="safety"><div class="in">
+<h2>Calm on purpose</h2>
+<ul>
+<li><b>Nothing flashes, strobes or pulses</b>Cues change in one slow fade. Automated tests check those fades against the web's flash limits.</li>
+<li><b>No sudden sounds</b>Sound is off until you turn it on, and the chime starts softly.</li>
+<li><b>More than color</b>Cues carry a shape, letter or picture too, unless you ask for just color. There's a color-blind palette, and screen readers always say the cue.</li>
+<li><b>No streaks and no guilt</b>Stopping early is always fine, and nobody is told they missed a day.</li>
+<li><b>Easier to read</b>Larger text, and a choice of Inter, Atkinson Hyperlegible or OpenDyslexic.</li>
+<li><b>It stays on the phone</b>No account, no ads, no tracking. The app doesn't have permission to use the internet.</li>
+</ul>
+<p class="but"><strong>Still to do before release:</strong> a flash-analysis recording of every screen, a clinician's review of the exercises, and testing with people from the groups Tandem is for.</p>
+</div></section>
+
+<section class="band"><div class="in two">
+<div id="clinicians">
+<h2>For clinicians</h2>
+<p class="lead">Set limits a person can always go under and never over.</p>
+<ul class="plain"><li>Programs can limit games, exercises, pace, reps, rounds, rest and time.</li><li>A program travels as a short code or a QR picture that holds settings only, with no names.</li><li>The person can share a PDF of their log, and picks what goes in it.</li><li>Profiles use a code or initials, behind a PIN.</li></ul>
+<div class="go" style="margin-top:26px"><a href="game-designer.html" style="color:#1B1E22">Design a game for someone</a></div>
+<p style="color:var(--soft)">The game designer runs in your browser and sends nothing anywhere.</p>
+</div>
+<div>
+<h2>A friend on Home, if you want one</h2>
+<p class="lead">Pup, Sprout or Traveler can wave once when Tandem opens. Nobody appears unless you ask.</p>
+<div class="dark"><div class="friends" style="margin:0"><img src="img/pup.webp" width="292" height="240" alt="Pup, a yellow puppy, waving"><img src="img/sprout.webp" width="187" height="240" alt="Sprout, a round seedling in overalls, waving"><img src="img/traveler.webp" width="208" height="240" alt="Traveler, a smiling person in a blue cloak, waving"></div></div>
+</div>
+</div></section>
+
+<footer class="band"><div class="in">
+<p><strong>Tandem</strong> is practice for moving and thinking together. It is not medical advice. Check with your care team before starting something new, and stop if you feel worse.</p>
+<p><a href="game-designer.html">Game designer</a> &nbsp; <a href="https://github.com/chiral-code/tandem-app">Code on GitHub</a></p>
+<p>Exercise names and steps come partly from <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>. This page is set in Inter, under the <a href="inter_OFL.txt">SIL Open Font License</a>.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const shapes = {circle: 'M100 44a56 56 0 1 0 .01 0z', square: 'M50 50h100v100H50z', triangle: 'M100 42L156 148H44z'};
+const pairs = [
+  {color: 'Teal', shape: 'circle', fill: '#5FB3A8', shade: '#20544E', move: 'Marching in place', pic: 'march'},
+  {color: 'Blue', shape: 'square', fill: '#7F9FD6', shade: '#3B4E6E', move: 'Side steps', pic: 'side_steps'},
+  {color: 'Yellow', shape: 'triangle', fill: '#BDA552', shade: '#5C4D1A', move: 'Squat', pic: 'squat'}];
+const svg = p => `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="100" fill="${p.fill}"/><path d="${shapes[p.shape]}" fill="${p.shade}"/></svg>`;
+const cue = $('cue'), face = cue.querySelector('.face'), pic = cue.querySelector('.pic'), words = $('words');
+face.style.cssText = 'width:100%;height:100%';
+let at = 0, open = false, seated = false, busy = false;
+const name = p => `${p.color} ${p.shape}`;
+const how = p => p.move + (seated ? ', seated' : '');
+const label = () => cue.setAttribute('aria-label', busy ? 'Nice. Next cue soon.' : `${name(pairs[at])}${open ? '. ' + how(pairs[at]) : ''}. Mark it done`);
+const put = () => {
+  const p = pairs[at];
+  face.innerHTML = svg(p);
+  pic.style.background = p.fill;
+  pic.innerHTML = `<img src="img/${p.pic}${seated ? '_seated' : ''}.webp" alt="">`;
+};
+const view = () => {
+  face.classList.toggle('on', !busy && !open); pic.classList.toggle('on', !busy && open); words.classList.toggle('on', busy);
+  $('show').textContent = open ? 'Hide the exercise' : 'Show the exercise'; $('show').disabled = busy; label();
+};
+cue.onclick = () => {
+  if (busy) return;
+  busy = true; view(); $('say').textContent = 'Nice. Next cue soon.';
+  // As in the app: fade out, a quiet pause, then the next one fades in. Never the same cue twice in a row.
+  setTimeout(() => { at = (at + 1 + Math.floor(Math.random() * (pairs.length - 1))) % pairs.length; open = false; put(); busy = false; view(); $('say').textContent = name(pairs[at]); }, 2200);
+};
+$('show').onclick = () => { if (busy) return; open = !open; view(); if (open) $('say').textContent = how(pairs[at]); };
+$('sit').onclick = () => { seated = !seated; $('sit').setAttribute('aria-pressed', seated); list(); const i = pic.querySelector('img'); if (i) i.src = `img/${pairs[at].pic}${seated ? '_seated' : ''}.webp`; label(); };
+const list = () => { $('pairs').innerHTML = pairs.map(p => `<li>${svg(p)}${how(p)}</li>`).join(''); };
+put(); list(); view();
+
+$('moves').innerHTML = pairs.map(p => `<article class="move"><h3>${p.move}</h3><div><figure><img loading="lazy" src="img/${p.pic}.webp" alt="${p.move}, standing: start and finish"><figcaption>Standing</figcaption></figure><figure><img loading="lazy" src="img/${p.pic}_seated.webp" alt="${p.move}, seated: start and finish"><figcaption>Seated</figcaption></figure></div></article>`).join('');
+
+const groups = [
+  ['Spotting', 'See a cue and do its exercise.', [['Colors', 'Just a colored circle, with no shape.'], ['Colored Shapes', 'A shape inside a color.'], ['Colored Letters', 'A letter inside a color.'], ['Patterns', 'Dots, waves and petals. No color needed.'], ['Pictures', 'For when letters are hard.']]],
+  ['Remembering', 'Hold something in mind before you move.', [['Remember the Pair', 'See one half and recall the other.'], ['Sequence', 'See a few cues, then do them in order from memory.'], ['One Back', 'Do the exercise for the cue before this one.'], ['Count and Recall', 'Keep one move going while numbers or letters go by, then say them back.']]],
+  ['Switching and holding back', 'Change what you follow, or stop yourself from moving.', [['Rule Switch', 'Follow the color or the letter. The rule flips now and then.'], ['Go / Hold', 'Move on every cue except one.'], ['Ink vs Word', 'Follow the color you see, not the word you read.']]],
+  ['Finding a place', 'Go to a spot, then do the exercise there.', [['Game Room', 'Roll or walk between spots you name, after a quick check that the path is clear. When seated, the spots become reaches.']]]];
+$('groups').innerHTML = groups.map(([t, d, games]) => `<section><h3>${t}</h3><p>${d}</p><dl>${games.map(([g, w]) => `<dt>${g}</dt><dd>${w}</dd>`).join('')}</dl></section>`).join('');
+}
+</script>
+</body>
+</html>
