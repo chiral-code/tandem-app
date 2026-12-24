@@ -3,6 +3,7 @@ package app.tandem.data
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
 import app.tandem.core.game.Slots
+import app.tandem.core.game.maxPairs
 import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
 import app.tandem.core.session.Knob
@@ -35,7 +36,7 @@ object GentleSteps {
         fun within(now: Int, range: IntRange, step: Int) = (now + step).takeIf { it in range }
         val more = if (up) 1 else -1
         return when (knob) {
-            Knob.PAIRS -> within(o.pairs, Slots.MIN_PAIRS..Slots.MAX_PAIRS, more)
+            Knob.PAIRS -> within(s.pairs, Slots.MIN_PAIRS..s.game.maxPairs(o, s.cueLook), more)
             Knob.SEQUENCE_LENGTH -> within(o.sequenceLength, GameOptions.SEQUENCE_LENGTHS, more)
             Knob.RECALL_LENGTH -> within(o.recallLength, GameOptions.RECALL_LENGTHS, more)
             Knob.HOW_FAR_BACK -> within(o.back, GameOptions.HOW_FAR_BACK, more)

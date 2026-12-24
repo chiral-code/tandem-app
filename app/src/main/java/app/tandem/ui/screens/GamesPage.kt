@@ -52,6 +52,7 @@ import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
 import app.tandem.core.game.SEATED_REACHES
 import app.tandem.core.game.Slots
+import app.tandem.core.game.maxPairs
 import app.tandem.core.game.canBeJustColor
 import app.tandem.core.moves.Move
 import app.tandem.core.moves.MoveFilter
@@ -193,8 +194,6 @@ fun GameSetupScreen(
     onBack: () -> Unit,
     savedGames: List<SavedGame> = emptyList(),
     onSaveGame: (String, GameSetup) -> Unit = { _, _ -> },
-    /** "Start the game" was tapped, whether or not the save question comes next. */
-    onStartTapped: () -> Unit = {},
 ) {
     val ready = settings.readyToPlay()
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -219,7 +218,6 @@ fun GameSetupScreen(
             } else {
                 if (!ready) Note("Name at least two spots for Game Room, in Game options, or choose Seated.")
                 PrimaryButton("Start the game", {
-                    onStartTapped()
                     if (shouldAskToSave(settings, savedGames)) asking = true else onStart()
                 }, enabled = ready)
             }
@@ -289,7 +287,7 @@ private fun Settings.cuesCome(): CueVoice =
 /** What a folded row says is picked now. */
 private fun summaryFor(row: Fold, s: Settings): String = when (row) {
     Fold.OWN -> ownSummary(s)
-    Fold.PAIRS -> if (s.game == Game.COUNT_RECALL) "One move, kept going" else "${s.gameOptions.pairs} pairs"
+    Fold.PAIRS -> if (s.game == Game.COUNT_RECALL) "One move, kept going" else "${s.pairs} pairs"
     Fold.LOOK -> s.cueLook.title
     Fold.VOICE -> s.cuesCome().title
     Fold.PACE -> if (s.cuesMove == CuesMove.ON_A_BEAT) "On a beat, every ${Beat.clamp(s.beatSec, s.game)} seconds" else "${app.tandem.core.session.Pace.words(s.paceSec)} between cues"
@@ -318,7 +316,7 @@ internal fun extrasSummary(s: Settings): String {
 /** The pairs as this game shows them, with each exercise in the version the person does. */
 private fun pairsFor(settings: Settings, moves: Map<String, Move> = emptyMap()): PairsSheet {
     val o = settings.gameOptions
-    val slots = Slots.build(o.pairs)
+    val slots = Slots.build(settings.pairs)
     val names = slots.map { s -> moves[settings.slotMoves[s.index]]?.let { ShownMove.of(it, settings.position).spoken } ?: "Pick a move" }
     return GameFormatter.pairs(settings.game, o, slots, names, settings.position, settings.cueLook)
 }
@@ -397,7 +395,7 @@ private fun GameOptionsPanel(settings: Settings, onChange: ((Settings) -> Settin
             Pills { GameOptions.FLIP_EVERY.forEach { n -> Pill("$n cues", o.flipEvery == n, { options { it.copy(flipEvery = n) } }) } }
         }
         Game.GO_HOLD -> {
-            val hold = pairsFor(settings).lines[GameCueGenerator.holdSlot(o.pairs)]
+            val hold = pairsFor(settings).lines[GameCueGenerator.holdSlot(settings.pairs)]
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.semantics { contentDescription = hold.label }) {
                     KeyFace(hold.face, settings.colorBlindPalette, 44.dp, FaceInk.card())
@@ -426,16 +424,17 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
     val limits = LocalLimits.current
     if (!oneMove) {
         OptionHeading("How many", "Each pair is a cue and its exercise. More pairs means more to remember.")
-        Pills {
-            (Slots.MIN_PAIRS..(limits.maxPairs ?: Slots.MAX_PAIRS)).forEach { n ->
-                Pill("$n", o.pairs == n, { onChange { it.copy(gameOptions = it.gameOptions.copy(pairs = n)) } }, spoken = "$n pairs")
-            }
+        val most = settings.game.maxPairs(o, settings.cueLook)
+        val top = minOf(limits.maxPairs ?: most, most)
+        Stepper(settings.pairs, "${settings.pairs} pairs", Slots.MIN_PAIRS..top, 1, "One pair fewer", "One pair more") { n ->
+            onChange { it.copy(gameOptions = it.gameOptions.copy(pairs = n)) }
         }
-        limits.maxPairs?.let { SetByProgram("Set by your program: up to $it pairs.") }
+        if (top < most) SetByProgram("Set by your program: up to $top pairs.")
+        else if (most < Slots.MAX_PAIRS) Note("Up to $most here, so every cue stays easy to tell apart. Games with letters, pictures or colored shapes go up to ${Slots.MAX_PAIRS}.")
     }
     val onABeat = settings.cuesMove == CuesMove.ON_A_BEAT
     if (onABeat && !oneMove) Note("On a beat, do one rep per cue. Your own reps are kept for when you tap Done.")
-    val hold = if (settings.game == Game.GO_HOLD) GameCueGenerator.holdSlot(o.pairs) else -1
+    val hold = if (settings.game == Game.GO_HOLD) GameCueGenerator.holdSlot(settings.pairs) else -1
     val ink = FaceInk.card()
     val wide = app.tandem.ui.components.wideText()
     Column {
@@ -496,7 +495,7 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
         }
     }
     sheet.note?.let { Note(it) }
-    if (settings.slotMoves.take(o.pairs).any { moves[it]?.jumping == true }) {
+    if (settings.slotMoves.take(settings.pairs).any { moves[it]?.jumping == true }) {
         SecondaryButton("Lower impact: swap jumps for steps", onClick = {
             onChange { s -> s.copy(slotMoves = s.slotMoves.map { MoveFilter.stepSwap[it] ?: it }) }
         })

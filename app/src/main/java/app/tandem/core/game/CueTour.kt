@@ -44,7 +44,7 @@ object CueTour {
             var previous: GameCue? = null
             // Two cues per game, so each game's own change from cue to cue is recorded too.
             (1..2).forEach { i ->
-                val cue = generator.next(game, options, Slots.MAX_PAIRS, repsChallenge = true, maxReps = 2, previous, indexInRound = i + 1)
+                val cue = generator.next(game, options, game.maxPairs(options, CueLook.COLOR_AND_SHAPE), repsChallenge = true, maxReps = 2, previous, indexInRound = i + 1)
                 previous = cue
                 val d = GameFormatter.display(cue, game, options, slots, names, Position.ON_THE_MOVE)
                 steps += TourStep("Games", "${game.title}: ${d.headline}", d)

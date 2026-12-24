@@ -213,7 +213,7 @@ private fun SoundPanel(settings: Settings, onChange: ((Settings) -> Settings) ->
         "Chime",
         settings.chime,
         { on -> onChange { it.copy(chime = on) } },
-        detail = "A soft, warm chime when you tap Start the game, and when a session ends.",
+        detail = "A soft, warm chime when the first cue appears, and when a session ends.",
     )
     if (settings.chime) {
         TextButton(onClick = { scope.launch { Chime.play() } }) { Text("Play the chime once") }

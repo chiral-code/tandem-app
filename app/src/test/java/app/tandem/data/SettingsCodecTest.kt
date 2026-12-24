@@ -3,6 +3,8 @@ package app.tandem.data
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
 import app.tandem.core.game.Position
+import app.tandem.core.moves.MoveFit
+import app.tandem.core.moves.MoveAbility
 import app.tandem.core.moves.LevelOptions
 import app.tandem.core.moves.LibraryScope
 import app.tandem.core.moves.MoveLevel
@@ -23,7 +25,7 @@ class SettingsCodecTest {
         moveLevel = MoveLevel.BEGINNER,
         game = Game.GAME_ROOM,
         gameOptions = GameOptions(pairs = 4, spots = listOf("Window", "Door")),
-        slotMoves = listOf("squat", "march", "toe_taps", "side_steps"),
+        slotMoves = List(20) { listOf("squat", "march", "toe_taps", "side_steps")[it % 4] },
         cueVoice = CueVoice.VOICE_ONLY,
         position = Position.SEATED,
         paceSec = 7,
@@ -78,10 +80,23 @@ class SettingsCodecTest {
 
     @Test
     fun outOfRangeGameNumbersAreKeptInRange() {
-        val text = SettingsCodec.encode(custom).replace("\"pairs\":4", "\"pairs\":9")
-        assertEquals(4, SettingsCodec.decode(text).gameOptions.pairs)
+        val text = SettingsCodec.encode(custom).replace("\"pairs\":4", "\"pairs\":99")
+        assertEquals(20, SettingsCodec.decode(text).gameOptions.pairs)
         val short = SettingsCodec.encode(custom.copy(slotMoves = listOf("squat")))
-        assertEquals(listOf("squat", "side_steps", "heel_raises", "toe_taps"), SettingsCodec.decode(short).slotMoves)
+        assertEquals(listOf("squat", "side_steps", "heel_raises", "toe_taps"), SettingsCodec.decode(short).slotMoves.take(4))
+    }
+
+    @Test
+    fun keysAddedSinceTheseWereSavedGetMovesThatSuitThePerson() {
+        for (way in listOf(MoveAbility.WHEELCHAIR, MoveAbility.CHAIR)) {
+            val start = MoveFit.startingMoves(setOf(way))
+            // Saved when there were four keys.
+            val old = SettingsCodec.encode(Settings(moveAbilities = setOf(way), slotMoves = listOf("squat") + start.drop(1).take(3), slotReps = listOf(5, 1, 1, 1)))
+            val now = SettingsCodec.decode(old)
+            assertEquals(listOf("squat") + start.drop(1), now.slotMoves)
+            assertEquals(20, now.slotReps.size)
+            assertEquals(5, now.slotReps.first())
+        }
     }
 
     @Test

@@ -123,7 +123,7 @@ fun SetupFontScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Un
 fun SetupColorsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
     Page(
         title = "Telling colors apart",
-        subtitle = "Step 2 of 4. Some games use these four colors. You can change this any time in Settings.",
+        subtitle = "Step 2 of 4. Some games use these colors. You can change this any time in Settings.",
         onBack = onBack,
         bottom = { PrimaryButton("Continue", onNext) },
     ) {

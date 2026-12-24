@@ -23,7 +23,7 @@ import app.tandem.core.game.KeyShape
 import app.tandem.ui.theme.Palette
 
 /**
- * All four cue colors side by side, next to the switch that changes them, so someone can see for
+ * All the cue colors side by side, next to the switch that changes them, so someone can see for
  * themselves whether they can tell them apart. The standard teal and pink look almost the same to
  * some people. Lives in Settings only.
  */
@@ -35,8 +35,8 @@ fun ColorCheck(colorBlind: Boolean, onColorBlind: (Boolean) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyColor.entries.forEach { c ->
+        KeyColor.entries.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { c ->
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) { },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -46,7 +46,7 @@ fun ColorCheck(colorBlind: Boolean, onColorBlind: (Boolean) -> Unit) {
                     Text(c.word, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             }
-        }
+        } }
         PlainSwitchRow(
             "Color-blind palette",
             colorBlind,

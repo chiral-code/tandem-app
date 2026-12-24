@@ -6,6 +6,7 @@ import app.tandem.core.game.GameOptions
 import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
 import app.tandem.core.game.Slots
+import app.tandem.core.game.pairsFor
 import app.tandem.core.game.canBeJustColor
 import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
@@ -114,15 +115,15 @@ data class GameSetup(
 
         fun from(s: Settings): GameSetup = GameSetup(
             game = s.game,
-            gameOptions = s.gameOptions,
-            moves = s.slotMoves.take(s.gameOptions.pairs),
+            gameOptions = s.gameOptions.copy(pairs = s.pairs),
+            moves = s.slotMoves.take(s.pairs),
             pairHints = s.pairHints,
             shufflePairs = s.shufflePairs,
             repsChallenge = s.repsChallenge,
             cueVoice = s.cueVoice,
             paceSec = s.paceSec,
             cueLook = s.cueLook,
-            reps = s.slotReps.take(s.gameOptions.pairs),
+            reps = s.slotReps.take(s.pairs),
             cuesMove = s.cuesMove,
             beatSec = s.beatSec,
             roundSec = s.roundSec,
@@ -145,7 +146,7 @@ object GameSetupCodec {
         .getOrNull()
         ?.let { s ->
             val o = s.gameOptions
-            val pairs = o.pairs.coerceIn(Slots.MIN_PAIRS, Slots.MAX_PAIRS)
+            val pairs = o.pairsFor(s.game, s.cueLook)
             s.copy(
                 gameOptions = o.copy(
                     pairs = pairs,

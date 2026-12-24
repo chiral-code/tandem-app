@@ -20,33 +20,7 @@ data class CheckUpResult(
     val recallAlone: Double,
     val recallTogether: Double,
     val savedAtMillis: Long = 0L,
-) {
-    /**
-     * Dual-task cost, 0 to 1: how much moving and remembering dropped from alone to together, on
-     * average. Null when one of them had nothing to compare with. Doing better together counts as
-     * no cost, never as less than none.
-     */
-    val cost: Double?
-        get() {
-            val parts = listOfNotNull(
-                drop(movesAlone.toDouble(), movesTogether.toDouble()),
-                drop(recallAlone, recallTogether),
-            )
-            return if (parts.size == 2) parts.average().coerceIn(0.0, 1.0) else null
-        }
-
-    private fun drop(alone: Double, together: Double): Double? = if (alone <= 0) null else (alone - together) / alone
-
-    val percent: Int? get() = cost?.let { Math.round(it * 100).toInt() }
-
-    /** Plain words, with no good or bad in them. */
-    val words: String
-        get() = when (val p = percent) {
-            null -> "Not enough to compare this time"
-            0 -> "Doing both was as easy as one at a time"
-            else -> "Doing both took about $p% off"
-        }
-}
+)
 
 object CheckUp {
     const val LISTS = 3

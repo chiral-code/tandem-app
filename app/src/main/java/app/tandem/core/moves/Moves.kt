@@ -291,7 +291,18 @@ object ExerciseOverrides {
     )
 }
 
-/** The exercises each key starts with: gentle moves from the rehab set, one per key, all done in place. */
+/**
+ * The exercises each key starts with: gentle moves, all done in place. There are fifteen, so the last
+ * few keys start with one that came earlier.
+ */
 object SlotDefaults {
-    val moves: List<String> = listOf("march", "side_steps", "heel_raises", "toe_taps")
+    private val gentle = listOf(
+        "march", "side_steps", "heel_raises", "toe_taps", "arm_reaches", "shoulder_shrug", "reach_left", "reach_right",
+        "trunk_lean", "step_in", "step_out", "arm_swing", "cross_reach", "one_arm_reach", "tall_breath",
+    )
+
+    val moves: List<String> = forEveryKey(gentle)
+
+    /** As many as there can be keys, starting over when [ids] runs out. */
+    fun forEveryKey(ids: List<String>): List<String> = List(app.tandem.core.game.Slots.MAX_PAIRS) { ids[it % ids.size] }
 }

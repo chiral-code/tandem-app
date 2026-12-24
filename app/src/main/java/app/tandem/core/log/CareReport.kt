@@ -6,6 +6,7 @@ import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
 import app.tandem.core.game.Game
 import app.tandem.core.progress.CheckUpResult
+import app.tandem.core.progress.TwoThings
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -46,6 +47,8 @@ data class ReportSession(
     val endedEarly: Boolean,
     val feltWorse: Boolean,
     val felt: String?,
+    /** The same answer as a number: 1 easy, 2 about right, 3 too much. */
+    val feltStep: Int? = null,
     val beatSec: Int? = null,
     /** "Recall 3 of 4": the average over the rounds that asked. */
     val recall: String? = null,
@@ -53,9 +56,19 @@ data class ReportSession(
     val heart: String? = null,
     val gatesSkipped: Int = 0,
 ) {
-    /** How cues came and what was remembered, on one line, or null for a plain tap-paced session. */
-    val how: String? get() = listOfNotNull(beatSec?.let { "On a beat, $it s" }, recall).joinToString(" \u00b7 ").ifEmpty { null }
+    /** "Side steps \u00d72" instead of "Side steps (2 reps)", to fit a column. */
+    val movesShort: List<String> get() = moves.map { REPS.replace(it, " \u00d7$1") }
+
+    /** Opened and left before the first cue. Nothing happened that a care team would ask about. */
+    val neverBegan: Boolean get() = roundsDone == 0 && cuesDone == 0 && !feltWorse
+
+    private companion object {
+        val REPS = Regex(" \\((\\d+) reps\\)")
+    }
 }
+
+/** One day worth asking about, with everything that happened on it together. */
+data class AskDay(val date: LocalDate, val what: String, val games: String, val arrived: String?)
 
 /**
  * What the care-team PDF holds: dates, check-ins and sessions only.
@@ -67,7 +80,13 @@ data class CareReport(
     val to: LocalDate,
     val days: List<ReportDay>,
     val sessions: List<ReportSession>,
-    val checkUps: List<CheckUpResult> = emptyList(),
+    /** The newest check-up in these dates, and what its move is called. */
+    val latestCheckUp: CheckUpResult? = null,
+    val checkUpMove: String? = null,
+    /** The last few with that same move, oldest first. These may be from before [from]. */
+    val sameMove: List<CheckUpResult> = emptyList(),
+    /** Check-ups in these dates that used another move, so they can't be compared. */
+    val otherMoves: Int = 0,
     /** Session days answered with "Worse than usual" the day after. */
     val worseNextDay: List<LocalDate> = emptyList(),
     /** From a program, or null when none plans it. */
@@ -79,40 +98,60 @@ data class CareReport(
     val weeks: Double get() = (java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1) / 7.0
 
     /**
-     * What a clinician should see first, newest first: felt worse, ended early, worse the next
-     * day, and rests ended above the ceiling. Empty when there was nothing.
+     * Days to ask about, newest first: felt worse, stopped early, worse the next day, or a rest
+     * ended above the ceiling. All of it comes from sessions, so leaving sessions out leaves this out.
      */
-    val first: List<String> get() {
-        val day = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())
-        val seen = if (ReportPart.SESSIONS !in parts) emptyList() else sessions.flatMap { s ->
-            listOfNotNull(
-                (s.date to "Said they felt worse (${s.game})").takeIf { s.feltWorse },
-                (s.date to "Ended early (${s.game})").takeIf { s.endedEarly && !s.feltWorse },
-                (s.date to "Ended a rest above the heart-rate ceiling, ${s.gatesSkipped} ${if (s.gatesSkipped == 1) "time" else "times"}").takeIf { s.gatesSkipped > 0 && ReportPart.HEART in parts },
-            )
-        } + worseNextDay.map { it to "Worse than usual the day after" }
-        return seen.sortedByDescending { it.first }.map { (d, t) -> "${d.format(day)}: $t" }
+    val askAbout: List<AskDay> get() {
+        if (ReportPart.SESSIONS !in parts) return emptyList()
+        val dates = sessions.filter { !it.neverBegan && (it.feltWorse || it.endedEarly || gates(it) > 0) }.map { it.date } + worseNextDay
+        return dates.distinct().sortedDescending().map { d ->
+            val that = sessions.filter { it.date == d && !it.neverBegan }
+            val what = that.flatMap { s ->
+                listOfNotNull(
+                    when {
+                        s.feltWorse && s.endedEarly -> "Felt worse and stopped the session"
+                        s.feltWorse -> "Felt worse after the session"
+                        s.endedEarly -> "Stopped early"
+                        else -> null
+                    },
+                    gates(s).takeIf { it > 0 }?.let { "Started moving again above their heart-rate ceiling" + if (it > 1) " $it times" else "" },
+                )
+            } + listOfNotNull("Worse than usual the next day".takeIf { d in worseNextDay })
+            AskDay(d, what.joinToString(". "), that.map { it.game }.distinct().joinToString(", "), arrived(d))
+        }
+    }
+
+    /** What the check-up's move is called, unless moves are left out. */
+    val checkUpMoveShown: String? get() = checkUpMove.takeIf { ReportPart.MOVES in parts }
+
+    private fun gates(s: ReportSession) = if (ReportPart.HEART in parts) s.gatesSkipped else 0
+
+    /** "Low energy, foggy", or null when nothing was noted or check-ins are left out. */
+    fun arrived(d: LocalDate): String? {
+        val day = days.firstOrNull { it.date == d }.takeIf { ReportPart.CHECK_INS in parts } ?: return null
+        val fog = day.fog?.let { if (it == Fog.A_BIT) "a bit foggy" else it.word.lowercase() }
+        return listOfNotNull(day.energy?.let { "${it.word} energy" }, fog).joinToString(", ").ifEmpty { null }?.replaceFirstChar(Char::uppercase)
     }
 
     val sessionCount: Int get() = sessions.size
     val totalMinutes: Int get() = sessions.sumOf { it.minutes ?: 0 }
-    val feltWorseCount: Int get() = sessions.count { it.feltWorse }
     fun energyCount(e: Energy): Int = days.count { it.energy == e }
     fun fogCount(f: Fog): Int = days.count { it.fog == f }
     fun feelingCount(f: Feeling): Int = days.count { f in it.feelings }
 
     companion object {
 
-        fun build(data: LogData, range: ReportRange, today: LocalDate): CareReport {
+        /** [moveNames] is what each move is called, by id. */
+        fun build(data: LogData, range: ReportRange, today: LocalDate, moveNames: Map<String, String> = emptyMap()): CareReport {
             val from = when (range) {
                 ReportRange.THIS_MONTH -> YearMonth.from(today).atDay(1)
                 ReportRange.LAST_3_MONTHS -> YearMonth.from(today).minusMonths(2).atDay(1)
                 ReportRange.EVERYTHING -> earliest(data) ?: today
             }
-            return build(data, from, today)
+            return build(data, from, today, moveNames)
         }
 
-        fun build(data: LogData, from: LocalDate, to: LocalDate): CareReport {
+        fun build(data: LogData, from: LocalDate, to: LocalDate, moveNames: Map<String, String> = emptyMap()): CareReport {
             fun inRange(d: LocalDate) = !d.isBefore(from) && !d.isAfter(to)
 
             // The last check-in of each day, the same one the calendar shows.
@@ -144,15 +183,22 @@ data class CareReport(
                         endedEarly = s.stoppedEarly,
                         feltWorse = s.feltWorse,
                         felt = s.rating?.word,
+                        feltStep = s.rating?.let { it.ordinal + 1 },
                         beatSec = s.beatSec,
                         recall = recallWords(s.rounds),
                         heart = s.rounds.mapNotNull { it.peakHeart }.maxOrNull()?.let { p -> "Highest heart rate $p" + (s.heartCeiling?.let { ", ceiling $it" } ?: "") },
                         gatesSkipped = s.gatesSkipped,
                     )
                 }
+            val checkUps = data.checkUps.sortedBy { it.savedAtMillis }.filter { c -> parse(c.date)?.let { !it.isAfter(to) } == true }
+            val here = checkUps.filter { c -> parse(c.date)?.let(::inRange) == true }
+            val latest = here.lastOrNull()
             return CareReport(
                 from, to, days, sessions,
-                checkUps = data.checkUps.filter { c -> parse(c.date)?.let(::inRange) == true },
+                latestCheckUp = latest,
+                checkUpMove = latest?.let { moveNames[it.moveId] },
+                sameMove = checkUps.filter { it.moveId == latest?.moveId }.takeLast(TwoThings.SHOWN),
+                otherMoves = here.count { it.moveId != latest?.moveId },
                 worseNextDay = data.afterwards.filterValues { it == Afterward.WORSE }.keys.mapNotNull(::parse).filter(::inRange).sorted(),
             )
         }
@@ -166,7 +212,7 @@ data class CareReport(
         }
 
         private fun earliest(data: LogData): LocalDate? =
-            (data.checkIns.map { it.date } + data.sessions.map { it.date }).mapNotNull(::parse).minOrNull()
+            (data.checkIns.map { it.date } + data.sessions.map { it.date } + data.checkUps.map { it.date }).mapNotNull(::parse).minOrNull()
 
         private fun parse(iso: String): LocalDate? = runCatching { LocalDate.parse(iso) }.getOrNull()
     }

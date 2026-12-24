@@ -19,12 +19,13 @@ import app.tandem.core.game.KeyShape
 /** The outline a plain glyph can take: check-in shapes and the small shapes beside a promise. */
 enum class GlyphOutline { CIRCLE, SQUARE, TRIANGLE, DIAMOND, TILE }
 
+/** Only the four plainest shapes are used this way. */
 fun KeyShape?.outline(): GlyphOutline = when (this) {
     KeyShape.CIRCLE -> GlyphOutline.CIRCLE
     KeyShape.SQUARE -> GlyphOutline.SQUARE
     KeyShape.TRIANGLE -> GlyphOutline.TRIANGLE
     KeyShape.DIAMOND -> GlyphOutline.DIAMOND
-    null -> GlyphOutline.TILE
+    KeyShape.STAR, KeyShape.HEART, null -> GlyphOutline.TILE
 }
 
 /** A small filled shape with an outline, so it reads even where the fill is soft. Key faces are drawn in KeyArt. */

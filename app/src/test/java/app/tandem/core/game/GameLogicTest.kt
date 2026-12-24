@@ -143,12 +143,43 @@ class GameCueTest {
         var moved = false
         for (seed in 1L..20L) {
             val shuffled = Slots.build(4, seed)
-            assertEquals(KeyColor.entries, shuffled.map { it.color })
+            assertEquals(KeyColor.entries.take(4), shuffled.map { it.color })
             assertEquals(plain.map { it.letter }.toSet(), shuffled.map { it.letter }.toSet())
             if (shuffled.map { it.letter } != plain.map { it.letter }) moved = true
         }
         assertTrue(moved)
         assertEquals(Slots.build(3, 9L), Slots.build(3, 9L))
+    }
+
+    @Test
+    fun everyPairIsOneOfAKindHoweverManyThereAre() {
+        for (n in Slots.MIN_PAIRS..Slots.MAX_PAIRS) for (seed in listOf(null, 1L, 2L, 3L, 4L, 5L)) {
+            val slots = Slots.build(n, seed)
+            for (game in Game.entries.filter { it != Game.COUNT_RECALL }) for (look in CueLook.entries) for (kind in PairKind.entries) for (way in PairDirection.entries) {
+                val o = GameOptions(pairs = n, pairKind = kind, direction = way)
+                val most = game.maxPairs(o, look)
+                assertEquals(minOf(n, most), o.pairsFor(game, look))
+                if (n > most) continue
+                val plain = game.isJustColor(o, look)
+                assertEquals("$game $n $look $seed", n, slots.map { GameFormatter.keyWords(game, o, it, look) }.toSet().size)
+                assertEquals("$game $n $look $seed", n, slots.map { GameFormatter.keyFace(game, o, it, plain) }.toSet().size)
+            }
+        }
+    }
+
+    @Test
+    fun addingAPairNeverChangesTheOnesBeforeIt() {
+        val all = Slots.build(Slots.MAX_PAIRS)
+        for (n in Slots.MIN_PAIRS..Slots.MAX_PAIRS) assertEquals(all.take(n), Slots.build(n))
+    }
+
+    @Test
+    fun gamesThatGoByColorOrPatternAloneStopWhereCuesStayEasyToTellApart() {
+        val o = GameOptions(pairs = 20)
+        fun most(g: Game, look: CueLook = CueLook.COLOR_AND_SHAPE) = o.pairsFor(g, look)
+        for (g in listOf(Game.COLORS, Game.PATTERNS, Game.REMEMBER_PAIR, Game.RULE_SWITCH, Game.INK_VS_WORD)) assertEquals(g.title, 6, most(g))
+        for (g in listOf(Game.COLORED_SHAPES, Game.COLORED_LETTERS, Game.PICTURES, Game.SEQUENCE, Game.ONE_BACK, Game.GO_HOLD, Game.GAME_ROOM)) assertEquals(g.title, 20, most(g))
+        assertEquals(6, most(Game.SEQUENCE, CueLook.JUST_COLOR))
     }
 
     @Test
@@ -250,7 +281,7 @@ class GameFormatterTest {
     fun repsStayBetweenOneAndFifteen() {
         assertEquals(1, Reps.clamp(0))
         assertEquals(15, Reps.clamp(16))
-        assertEquals(listOf(5, 15, 1, 1), Reps.forSlots(listOf(5, 99, -2)))
+        assertEquals(listOf(5, 15, 1, 1), Reps.forSlots(listOf(5, 99, -2)).take(4))
         assertEquals("1 rep", Reps.words(1))
         assertEquals("15 reps", Reps.words(15))
     }

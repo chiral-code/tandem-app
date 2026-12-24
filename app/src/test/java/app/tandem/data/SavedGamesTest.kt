@@ -64,8 +64,9 @@ class SavedGamesTest {
         val odd = GameSetupCodec.encode(setup).replace("\"paceSec\":5", "\"paceSec\":40").replace("\"pairs\":2", "\"pairs\":9")
         val back = GameSetupCodec.decode(odd)!!
         assertEquals(8, back.paceSec)
-        assertEquals(4, back.pairs)
-        assertEquals(4, back.moves.size)
+        // This game goes by color, so it stops at six.
+        assertEquals(6, back.pairs)
+        assertEquals(6, back.moves.size)
     }
 
     @Test
@@ -84,7 +85,7 @@ class SavedGamesTest {
         val setup = GameSetup.from(s)
         assertEquals(listOf(10, 5), GameSetupCodec.decode(GameSetupCodec.encode(setup))!!.reps)
         // Keys beyond the pairs in play keep the reps they had.
-        assertEquals(listOf(10, 5, 7, 7), setup.applyTo(Settings(slotReps = listOf(7, 7, 7, 7))).slotReps)
+        assertEquals(listOf(10, 5, 7, 7), setup.applyTo(Settings(slotReps = listOf(7, 7, 7, 7))).slotReps.take(4))
         val old = GameSetupCodec.encode(setup).replace(Regex(",\"reps\":\\[[0-9,]*]"), "")
         assertFalse(old.contains("\"reps\""))
         val back = GameSetupCodec.decode(old)!!
@@ -152,7 +153,7 @@ class SavedGamesTest {
         val loaded = setup.applyTo(Settings())
         assertEquals(setup, GameSetup.from(loaded))
         assertEquals(listOf("squat", "march"), loaded.slotMoves.take(2))
-        assertEquals(4, loaded.slotMoves.size)
+        assertEquals(20, loaded.slotMoves.size)
     }
 
     @Test

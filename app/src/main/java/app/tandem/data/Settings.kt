@@ -6,6 +6,7 @@ import app.tandem.core.game.GameOptions
 import app.tandem.core.game.Position
 import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
+import app.tandem.core.game.pairsFor
 import app.tandem.core.moves.LevelDefaults
 import app.tandem.core.moves.LevelOptions
 import app.tandem.core.moves.MoveAbility
@@ -130,12 +131,15 @@ data class Settings(
     /** Rest down to this heart rate, when a sensor is connected. Null is off, and there is never a suggested number. */
     val heartCeiling: Int? = null,
 ) {
+    /** The pairs in play. A game that can't have as many as were picked uses its most, and the pick is kept. */
+    val pairs: Int get() = gameOptions.pairsFor(game, cueLook)
+
     /** The session as set up, before the day's check-in fits it to the day. */
     fun usualPlan(): app.tandem.core.session.SessionPlan = app.tandem.core.session.SessionPlan(
         game = game,
         repsChallenge = repsChallenge && game != Game.COUNT_RECALL && cuesMove == CuesMove.WHEN_DONE,
         pauseBetweenCuesSec = paceSec,
-        pairs = gameOptions.pairs,
+        pairs = pairs,
         beatSec = if (cuesMove == CuesMove.ON_A_BEAT) Beat.clamp(beatSec, game) else null,
         roundSec = roundSec,
         listLength = when (game) {

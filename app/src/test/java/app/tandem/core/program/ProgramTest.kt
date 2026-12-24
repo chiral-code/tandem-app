@@ -200,7 +200,7 @@ class ProgramCodeTest {
     @Test
     fun impossibleNumbersArePulledIntoRange() {
         val s = ProgramLimits(maxPairs = 99, minPaceSec = -4, minRestSec = 9_999, games = emptySet(), moves = setOf("custom_3")).sane()
-        assertEquals(4, s.maxPairs)
+        assertEquals(20, s.maxPairs)
         assertEquals(1, s.minPaceSec)
         assertEquals(300, s.minRestSec)
         assertNull(s.games)

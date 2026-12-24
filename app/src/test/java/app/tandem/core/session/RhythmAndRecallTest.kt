@@ -27,6 +27,16 @@ class BeatTest {
     private fun on(game: Game, beat: Int = 3, round: Int = 45) = Settings(game = game, cuesMove = CuesMove.ON_A_BEAT, beatSec = beat, roundSec = round)
 
     @Test
+    fun withManyPairsBothWordsAreNeededAndHeard() {
+        val many = Slots.build(20)
+        val choices = Recall.choices(Game.COLORED_SHAPES, GameOptions(pairs = 20), many, CueLook.COLOR_AND_SHAPE)
+        many.forEach { s -> assertEquals(s.coloredShape, listOf(s.index), Recall.heard("um ${s.coloredShape} please", choices)) }
+        assertEquals(listOf(0, 7), Recall.heard("${many[0].coloredShape} then ${many[7].coloredShape}", choices))
+        // One word could be any of several, so nothing is guessed.
+        assertEquals(emptyList<Int>(), Recall.heard("teal", choices))
+    }
+
+    @Test
     fun theBeatIsNeverUnderTwoSecondsAndGameRoomHasTimeToMove() {
         for (g in Game.entries) for (sec in -3..20) {
             val b = on(g, sec).usualPlan().beatSec!!

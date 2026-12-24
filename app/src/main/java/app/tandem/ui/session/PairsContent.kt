@@ -218,7 +218,7 @@ private fun Links(ui: SessionUi) {
 @Composable
 private fun MoreBelow(below: Int, total: Int) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (below > 0) "$below more below" else "That\u2019s all $total", color = Palette.CueInk, style = MaterialTheme.typography.titleSmall)
+        Text(if (below > 0) "$below more below" else if (total == 1) "That\u2019s the move" else "That\u2019s all $total", color = Palette.CueInk, style = MaterialTheme.typography.titleSmall)
         if (below > 0) Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = Palette.CueInk)
     }
 }

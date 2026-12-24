@@ -68,6 +68,7 @@ object Recall {
     /**
      * The choices named in something said, in the order they were said. Each choice is known by its
      * most telling word: "teal circle" is heard from "teal", unless two choices share that word.
+     * With many pairs they do, and then it takes both words.
      */
     fun heard(phrase: String, choices: List<RecallChoice>): List<Int> {
         val byWord = mutableMapOf<String, Int?>()
@@ -75,10 +76,17 @@ object Recall {
             c.words.lowercase().split(" ").filter { it != "letter" }.forEach { w -> byWord[w] = if (w in byWord) null else c.id }
         }
         ALSO_HEARD.forEach { (said, means) -> if (said !in byWord) byWord[means]?.let { byWord[said] = it } }
+        val whole = choices.map { c -> c.id to c.words.lowercase().split(" ").filter { it != "letter" } }.filter { it.second.size > 1 }
         val out = mutableListOf<Int>()
         val words = phrase.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         var i = 0
         while (i < words.size) {
+            val full = whole.firstOrNull { (_, own) -> own.indices.all { k -> words.getOrNull(i + k).let { it == own[k] || ALSO_HEARD[it] == own[k] } } }
+            if (full != null) {
+                out += full.first
+                i += full.second.size
+                continue
+            }
             val id = byWord[words[i]]
             if (id != null) {
                 out += id

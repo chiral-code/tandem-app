@@ -1,5 +1,9 @@
 package app.tandem.data
 
+import app.tandem.core.game.Slots
+import app.tandem.core.game.KeyShape
+import app.tandem.core.game.KeyPicture
+import app.tandem.core.game.KeyPattern
 import app.tandem.core.game.CountKind
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
@@ -43,8 +47,8 @@ class GameCodeTest {
                 r.nextInt(2, 5), PairKind.entries.random(r), PairDirection.entries.random(r), r.nextInt(2, 8), r.nextInt(2, 5), r.nextInt(1, 3),
                 CountKind.entries.random(r), r.nextInt(3, 8), if (r.nextBoolean()) listOf("Window", "Couch") else emptyList(),
             ),
-            slotMoves = ProgramLimits.SHARED_MOVES.shuffled(r).take(4),
-            slotReps = List(4) { r.nextInt(1, 16) },
+            slotMoves = List(20) { ProgramLimits.SHARED_MOVES.random(r) },
+            slotReps = List(20) { r.nextInt(1, 16) },
             pairHints = r.nextBoolean(), shufflePairs = r.nextBoolean(), repsChallenge = r.nextBoolean(),
             cueVoice = CueVoice.entries.random(r), cueLook = CueLook.entries.random(r),
             paceSec = r.nextInt(0, 9), cuesMove = CuesMove.entries.random(r), beatSec = r.nextInt(2, 9), roundSec = r.nextInt(4, 25) * 5,
@@ -83,7 +87,7 @@ class GameCodeTest {
             ),
         )!!
         assertTrue(g.name.length <= SavedGames.NAME_MAX)
-        assertEquals(4, g.setup.pairs)
+        assertEquals(20, g.setup.pairs)
         assertEquals(7, g.setup.gameOptions.sequenceLength)
         assertEquals(SlotDefaults.moves, g.setup.moves)
         assertEquals(15, g.setup.reps.first())
@@ -116,6 +120,12 @@ class GameCodeTest {
             (RehabSet.all + AdaptiveSet.all).distinctBy { it.id }.forEach { m -> add(buildJsonObject { put("id", m.id); put("name", m.name); put("line", m.line); put("seated", m.seatedOption); put("effort", m.effort.word) }) }
         })
         put("colors", buildJsonArray { KeyColor.entries.forEach { c -> add(buildJsonObject { put("word", c.word); put("fill", "#%06X".format(c.argb and 0xFFFFFF)); put("shade", "#%06X".format(c.shade and 0xFFFFFF)) }) } })
+        fun words(list: List<String>) = buildJsonArray { list.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+        put("letters", words(Slots.LETTERS))
+        put("shapes", words(KeyShape.entries.map { it.word }))
+        put("pictures", words(KeyPicture.entries.map { it.word }))
+        put("patterns", words(KeyPattern.entries.map { it.word }))
+        put("start", words(SlotDefaults.moves))
     }
 
     @Test

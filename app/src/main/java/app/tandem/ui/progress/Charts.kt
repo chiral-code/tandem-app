@@ -26,6 +26,7 @@ import app.tandem.core.progress.CheckUp
 import app.tandem.core.progress.CheckUpResult
 import app.tandem.core.progress.DayPoint
 import app.tandem.core.progress.Trends
+import app.tandem.core.progress.TwoThings
 import app.tandem.core.progress.WeekCount
 import app.tandem.ui.components.FitText
 import app.tandem.ui.components.Note
@@ -133,9 +134,9 @@ fun CheckUpCard(done: List<CheckUpResult>, hardDay: Boolean, onStart: () -> Unit
     SectionTitle("Check-ups")
     SoftCard {
         Text("Moving and remembering, alone and together", style = MaterialTheme.typography.titleMedium)
-        Note("Three parts of one minute each, with rest in between: moving only, remembering only, then both. It shows how much harder two things at once is for you, and how that changes.")
+        Note("Three parts of one minute each, with rest in between: moving only, remembering only, then both. It shows what happens when you do two things at once.")
         done.sortedBy { it.savedAtMillis }.takeLast(SHOWN).forEach { r ->
-            Text("${LocalDate.parse(r.date).format(short)}: ${r.words}", style = MaterialTheme.typography.bodyLarge)
+            Text("${LocalDate.parse(r.date).format(short)}: ${TwoThings.sentence(r, "You")}", style = MaterialTheme.typography.bodyLarge)
         }
         if (monthPassed) Note("It's been a month, if you'd like another.")
         if (hardDay) Note("Today is a gentler day. Another day may tell you more, and it's fine to go ahead anyway.")

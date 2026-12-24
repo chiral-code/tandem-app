@@ -29,12 +29,12 @@ class MoveAbilityTest {
     }
 
     @Test
-    fun startingMovesAreFourDistinctFittingGentleMoves() {
+    fun startingMovesFillEveryKeyWithFittingMovesAndTheFirstFourDiffer() {
         val byId = RehabSet.all.associateBy { it.id }
         answers().forEach { a ->
             val start = MoveFit.startingMoves(a)
-            assertEquals(4, start.size)
-            assertEquals("$a: $start", 4, start.toSet().size)
+            assertEquals(20, start.size)
+            assertEquals("$a: $start", 4, start.take(4).toSet().size)
             start.forEach { id ->
                 val m = byId.getValue(id)
                 assertFalse(m.jumping)

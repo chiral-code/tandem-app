@@ -3,7 +3,6 @@ package app.tandem.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.tandem.audio.Chime
 import app.tandem.audio.Speaker
 import app.tandem.core.checkin.Afterward
 import app.tandem.core.checkin.CheckIn
@@ -138,14 +137,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called each time the app comes to the front. */
     fun appOpened() { _greetPending.value = true }
-
-    private var chimeJob: Job? = null
-
-    /** The soft chime for "Start the game", if it is switched on. It rings out while the next screen opens, and never twice at once. */
-    fun startChime() {
-        if (settings.value?.chime != true || chimeJob?.isActive == true) return
-        chimeJob = viewModelScope.launch { Chime.play() }
-    }
 
     /** The home screen has greeted; [spoken] when the line should also be said aloud. */
     fun greeted(line: String, spoken: Boolean) {

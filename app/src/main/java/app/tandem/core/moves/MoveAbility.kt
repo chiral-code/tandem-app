@@ -55,7 +55,7 @@ object MoveFit {
         MoveAbility.STANDING to SlotDefaults.moves,
     )
 
-    /** The four exercises the keys start with, all from the Tandem set and all fitting. */
+    /** The exercises the keys start with, all from the Tandem set and all fitting. */
     fun startingMoves(abilities: Set<MoveAbility>): List<String> {
         if (!active(abilities)) return SlotDefaults.moves
         val byId = RehabSet.all.associateBy { it.id }
@@ -66,6 +66,7 @@ object MoveFit {
             .filter { !it.jumping && fits(it, abilities) }
             .map { it.id }
             .take(Slots.MAX_PAIRS)
-        return (picked + SlotDefaults.moves.filter { it !in picked }).take(Slots.MAX_PAIRS)
+        // Starting over beats filling up with moves that don't fit.
+        return if (picked.isEmpty()) SlotDefaults.moves else SlotDefaults.forEveryKey(picked)
     }
 }

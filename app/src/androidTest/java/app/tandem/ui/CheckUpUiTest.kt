@@ -13,6 +13,7 @@ import app.tandem.core.checkin.Fog
 import app.tandem.core.game.CountItems
 import app.tandem.core.game.CountKind
 import app.tandem.core.log.SessionRecord
+import app.tandem.core.progress.CheckUpResult
 import app.tandem.data.StorageProvider
 import app.tandem.data.db.LogMapping
 import app.tandem.ui.progress.CHECK_CIRCLE
@@ -85,9 +86,11 @@ class CheckUpUiTest : UiTestBase() {
         assertTrue(r.movesTogether > 0)
         assertEquals(1.0, r.recallAlone, 0.0)
         assertEquals(1.0, r.recallTogether, 0.0)
+        assertTrue("says what happened, with no score", exists("You moved", substring = true) && !exists("%", substring = true))
         listOf("score", "good job", "worse", "fail").forEach { assertTrue(it, !exists(it, substring = true)) }
         tap("Done")
         waitFor("Do another check-up")
+        assertTrue("the same words in the Log", exists(": You moved", substring = true))
     }
 
     @Test
@@ -103,6 +106,10 @@ class CheckUpUiTest : UiTestBase() {
                 LogMapping.sessionRows(SessionRecord(today.minusDays(i).toString(), 2, 5, 16, game = "COLORS", stoppedEarly = i == 2L, savedAtMillis = 100 + i), 1),
             )
         }
+        runBlocking {
+            val s = StorageProvider.get(context)
+            s.db.checkUps().insert(LogMapping.checkUpRow(CheckUpResult(today.minusDays(40).toString(), "march", 40, 32, 1.0, 0.75, 5), s.profileId))
+        }
         tap("Log")
         waitFor("Over time")
         assertTrue(rule.onAllNodesWithContentDescription("Sessions each week. ", substring = true).fetchSemanticsNodes().size == 1)
@@ -111,6 +118,9 @@ class CheckUpUiTest : UiTestBase() {
         tap("Share with my care team")
         waitFor("Heart rate")
         assertTrue(exists("Check-ups"))
+        assertTrue("says so before sharing further back", exists("from before these dates", substring = true))
+        tap("Everything")
+        assertTrue(!exists("from before these dates", substring = true))
         tap("Cancel")
     }
 }

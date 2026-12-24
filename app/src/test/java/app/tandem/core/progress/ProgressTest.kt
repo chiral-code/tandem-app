@@ -16,21 +16,42 @@ class CheckUpTest {
 
     private fun result(a: Int, b: Int, ra: Double, rb: Double) = CheckUpResult("2026-12-22", "march", a, b, ra, rb)
 
+    private fun of12(a: Int, b: Int, ra: Int, rb: Int) = result(a, b, ra / 12.0, rb / 12.0)
+
     @Test
-    fun costIsTheAverageDropFromAloneToTogether() {
-        assertEquals(20, result(20, 16, 1.0, 0.8).percent)
-        assertEquals(10, result(20, 16, 1.0, 1.0).percent)
-        assertEquals("doing better together is no cost, not less than none", 0, result(20, 24, 0.5, 1.0).percent)
-        assertEquals(100, result(20, 0, 1.0, 0.0).percent)
-        assertNull("nothing to compare with", result(0, 10, 1.0, 1.0).percent)
-        assertNull(result(10, 10, 0.0, 1.0).percent)
+    fun theSentenceSaysWhichPartSlipped() {
+        fun they(a: Int, b: Int, ra: Int, rb: Int) = TwoThings.sentence(of12(a, b, ra, rb), "They")
+        assertEquals("They moved a little less and remembered about the same.", they(42, 37, 10, 9))
+        assertEquals("They moved less and remembered about the same.", they(40, 24, 10, 10))
+        assertEquals("They moved about the same and remembered less.", they(40, 40, 10, 6))
+        assertEquals("They moved a little less and remembered a little less.", they(40, 32, 10, 8))
+        assertEquals("They moved and remembered about the same.", they(40, 38, 10, 11))
+        assertEquals("They moved more and remembered more.", they(20, 26, 6, 9))
+        assertEquals("one move is never a change, however few there are", "They moved and remembered about the same.", they(4, 3, 10, 10))
+        assertEquals("Not enough to compare this time.", they(0, 10, 10, 10))
+        assertEquals("Not enough to compare this time.", they(10, 10, 0, 10))
+        assertEquals("You moved and remembered about the same.", TwoThings.sentence(of12(9, 9, 12, 12), "You"))
+    }
+
+    private fun trend(alone: List<Int>, both: List<Int>, ra: List<Int>, rb: List<Int>) = TwoThings.trend(alone.indices.map { of12(alone[it], both[it], ra[it], rb[it]) })
+    private val ten = listOf(10, 10, 10, 10)
+
+    @Test
+    fun theLinesSayWhyTheyMoved() {
+        assertEquals(TwoThings.Lines.CLOSER.sentence, trend(listOf(38, 39, 41, 42), listOf(27, 30, 34, 37), ten, listOf(7, 8, 8, 9)))
+        assertEquals(TwoThings.Lines.SAME.sentence, trend(listOf(38, 39, 38, 39), listOf(30, 30, 31, 31), ten, listOf(8, 8, 7, 8)))
+        assertEquals(TwoThings.Lines.APART.sentence, trend(listOf(42, 41, 41, 40), listOf(37, 34, 31, 28), ten, listOf(9, 8, 8, 6)))
+        assertEquals("closer is not always easier", TwoThings.Lines.CLOSER_ALONE_DOWN.sentence, trend(listOf(42, 39, 36, 33), listOf(30, 30, 29, 30), listOf(10, 9, 9, 8), listOf(7, 7, 7, 7)))
+        assertEquals("apart is not always harder", TwoThings.Lines.APART_ALONE_UP.sentence, trend(listOf(30, 33, 36, 40), listOf(28, 28, 29, 28), listOf(8, 9, 10, 11), listOf(7, 7, 7, 7)))
+        assertEquals("Moves: lines getting closer. Numbers: about as far apart.", trend(listOf(38, 39, 41, 42), listOf(27, 30, 34, 37), ten, listOf(8, 8, 8, 8)))
+        assertTrue(trend(listOf(38, 42), listOf(27, 37), listOf(10, 10), listOf(7, 9)).startsWith("Too early to tell."))
     }
 
     @Test
     fun theWordsNeverJudge() {
-        for (r in listOf(result(20, 16, 1.0, 0.8), result(20, 20, 1.0, 1.0), result(0, 0, 0.0, 0.0))) {
-            listOf("bad", "poor", "good", "score", "fail", "worse").forEach { w -> assertTrue(!r.words.lowercase().contains(w)) }
-        }
+        val all = TwoThings.Lines.entries.flatMap { listOf(it.sentence, it.short) } +
+            listOf(of12(20, 16, 12, 10), of12(20, 20, 12, 12), of12(0, 0, 0, 0), of12(20, 2, 12, 1)).map { TwoThings.sentence(it, "You") }
+        for (words in all) listOf("bad", "poor", "good", "score", "fail", "worse", "better", "improve", "decline", "lose", "lost").forEach { w -> assertTrue("$words: $w", !Regex("\\b$w").containsMatchIn(words.lowercase())) }
     }
 
     private fun CheckUpRun.seconds(n: Int) = repeat(n) { secondPassed() }
@@ -64,7 +85,7 @@ class CheckUpTest {
         assertEquals(120, r.movesAlone)
         assertEquals(60, r.movesTogether)
         assertEquals(1.0, r.recallAlone, 0.0)
-        assertEquals(50, r.percent)
+        assertEquals(0.5, r.recallTogether, 0.0)
     }
 }
 

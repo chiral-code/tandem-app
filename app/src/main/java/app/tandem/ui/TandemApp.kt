@@ -273,6 +273,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     onCheckUp = if ((limits.maxRoundSec ?: CheckUp.PART_SEC) >= CheckUp.PART_SEC) ({ nav.navigate(Routes.CHECK_UP) }) else null,
                     plannedPerWeek = limits.sessionsPerWeek,
                     profileCode = app.reportCode.collectAsStateWithLifecycle().value,
+                    moveNames = moves.associate { it.id to it.name },
                 )
             }
             composable(Routes.CHECK_UP) {
@@ -337,7 +338,6 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     onBack = { nav.popBackStack() },
                     savedGames = savedGames,
                     onSaveGame = app::saveGame,
-                    onStartTapped = app::startChime,
                 )
             }
             composable(Routes.CLEAR_PATH) {

@@ -66,6 +66,8 @@ fun LogScreen(
     /** A program's sessions a week, and this profile's code when there are several. Only for the report. */
     plannedPerWeek: Int? = null,
     profileCode: String? = null,
+    /** What each move is called, by id. Only for the report. */
+    moveNames: Map<String, String> = emptyMap(),
 ) {
     var parts by rememberSaveable { mutableStateOf(ReportPart.entries.map { it.name }) }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -148,12 +150,16 @@ fun LogScreen(
                     ReportRange.entries.forEach { r ->
                         app.tandem.ui.components.ChoiceCard(r.title, range == r, { range = r })
                     }
+                    // Said before sharing, so nobody shares further back than they meant to.
+                    if (ReportPart.CHECK_UPS.name in parts && range != ReportRange.EVERYTHING && data.checkUps.isNotEmpty()) {
+                        Note("To show change, the PDF may also include up to ${app.tandem.core.progress.TwoThings.SHOWN - 1} check-ups from before these dates.")
+                    }
                 }
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(enabled = parts.isNotEmpty(), onClick = {
                     askShare = false
-                    val report = CareReport.build(data, range, java.time.LocalDate.now())
+                    val report = CareReport.build(data, range, java.time.LocalDate.now(), moveNames)
                         .copy(parts = ReportPart.entries.filter { it.name in parts }.toSet(), plannedPerWeek = plannedPerWeek, profileCode = profileCode)
                     app.tandem.data.CareReportPdf.share(context, report)
                 }) { Text("Make PDF") }

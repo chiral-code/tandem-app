@@ -42,7 +42,10 @@ class CareReportPdfTest {
                 rounds = listOf(RoundLine(8, 0, recall = 0.75, recallLength = 4, peakHeart = 118)),
             )
         },
-        checkUps = listOf(CheckUpResult("2026-11-24", "march", 40, 30, 1.0, 0.75, 1), CheckUpResult("2026-12-22", "march", 42, 38, 1.0, 0.92, 2)),
+        checkUps = listOf(
+            CheckUpResult("2026-09-24", "march", 38, 27, 10 / 12.0, 7 / 12.0, 1), CheckUpResult("2026-10-22", "march", 39, 30, 10 / 12.0, 8 / 12.0, 2),
+            CheckUpResult("2026-11-20", "march", 41, 34, 10 / 12.0, 8 / 12.0, 3), CheckUpResult("2026-12-21", "march", 42, 37, 10 / 12.0, 9 / 12.0, 4),
+        ),
         afterwards = mapOf("2026-12-16" to Afterward.WORSE),
     )
 
@@ -60,14 +63,32 @@ class CareReportPdfTest {
 
     @Test
     fun aLongReportRunsOverPagesWithTheLogoFirstAndNothingInTheMargins() {
-        val pages = pages(CareReport.build(log, today.minusDays(60), today).copy(plannedPerWeek = 3, profileCode = "K.L."), "report.pdf")
+        val pages = pages(CareReport.build(log, today.minusDays(60), today, mapOf("march" to "Marching in place")).copy(plannedPerWeek = 3, profileCode = "K.L."), "report.pdf")
         assertTrue("${pages.size} pages", pages.size in 3..9)
+        pages.forEach { assertTrue("on its side", it.width > it.height) }
         // The logo's charcoal tile is at the top left of the first page.
         assertEquals(0xFF24282C.toInt(), pages[0].getPixel(2 * 60, 2 * 47))
         pages.forEachIndexed { n, b ->
-            for (py in 0 until b.height step 3) for (px in listOf(8, 50, 78, b.width - 78, b.width - 50, b.width - 8)) assertEquals("page ${n + 1} at $px,$py", Color.WHITE, b.getPixel(px, py))
+            for (py in 0 until b.height step 3) for (px in listOf(8, 50, 68, b.width - 68, b.width - 50, b.width - 8)) assertEquals("page ${n + 1} at $px,$py", Color.WHITE, b.getPixel(px, py))
         }
-        pages.forEachIndexed { i, b -> File(context.filesDir, "report_$i.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+        keep(pages, "report")
+    }
+
+    private fun keep(pages: List<Bitmap>, name: String) =
+        pages.forEachIndexed { i, b -> File(context.filesDir, "${name}_$i.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+
+    @Test
+    fun longWordsAndManyMovesStayInsideTheirColumns() {
+        val long = log.copy(
+            checkIns = log.checkIns.map { it.copy(feelings = Feeling.entries) },
+            sessions = log.sessions.take(6).map { it.copy(stoppedEarly = true, feltWorse = true, gatesSkipped = 3, moves = listOf("Averyveryverylongmovenamewithnospacesinitatallforsomereason (10 reps)", "Marching in place with both arms reaching up and out to each side", "Squat (15 reps)", "Heel raises")) },
+            checkUps = log.checkUps.takeLast(1),
+        )
+        val pages = pages(CareReport.build(long, today.minusDays(400), today), "long.pdf")
+        pages.forEachIndexed { n, b ->
+            for (py in 0 until b.height step 3) for (px in listOf(50, 68, b.width - 68, b.width - 50)) assertEquals("page ${n + 1} at $px,$py", Color.WHITE, b.getPixel(px, py))
+        }
+        keep(pages, "long")
     }
 
     @Test

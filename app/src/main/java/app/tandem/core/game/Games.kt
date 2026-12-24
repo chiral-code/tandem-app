@@ -126,6 +126,18 @@ fun Game.canBeJustColor(options: GameOptions): Boolean = when (this) {
 fun Game.isJustColor(options: GameOptions, look: CueLook): Boolean =
     this == Game.COLORS || (look == CueLook.JUST_COLOR && canBeJustColor(options))
 
+/**
+ * The most pairs this game can have. A game that goes by color, pattern or shape alone stops at
+ * as many as are easy to tell apart. The others have letters, pictures, or a color and shape together.
+ */
+fun Game.maxPairs(options: GameOptions, look: CueLook): Int = when (this) {
+    Game.PATTERNS, Game.REMEMBER_PAIR, Game.RULE_SWITCH, Game.INK_VS_WORD -> Slots.MAX_ALONE
+    else -> if (isJustColor(options, look)) Slots.MAX_ALONE else Slots.MAX_PAIRS
+}
+
+/** The pairs to play with: the number picked, or as many as this game can have. */
+fun GameOptions.pairsFor(game: Game, look: CueLook): Int = pairs.coerceIn(Slots.MIN_PAIRS, game.maxPairs(this, look))
+
 /** Remember the Pair: what is paired. */
 enum class PairKind(val title: String) {
     COLOR_LETTER("Color and letter"),

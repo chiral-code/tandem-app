@@ -55,6 +55,7 @@ import app.tandem.core.moves.Move
 import app.tandem.core.moves.ShownMove
 import app.tandem.core.progress.CheckPart
 import app.tandem.core.progress.CheckUpResult
+import app.tandem.core.progress.TwoThings
 import app.tandem.core.progress.CheckUpRun
 import app.tandem.core.session.CueFade
 import app.tandem.core.session.DayAdjuster
@@ -245,10 +246,10 @@ fun CheckUpScreen(vm: CheckUpViewModel, colorBlind: Boolean, onSave: (CheckUpRes
                         Before(CheckPart.entries[ui.part.ordinal + 1], ui.move, title = false)
                     }
                     CheckUpRun.Step.DONE -> {
-                        Words(ui.result?.words ?: "That's all three parts", big = true)
+                        Words(ui.result?.let { TwoThings.sentence(it, "You") } ?: "That's all three parts", big = true)
                         ui.result?.let { r ->
-                            Words("Moves in a minute: ${r.movesAlone} alone, ${r.movesTogether} together.")
-                            Words("Numbers remembered: ${share(r.recallAlone)} alone, ${share(r.recallTogether)} together.")
+                            Words("Moves in a minute: ${r.movesAlone} one at a time, ${r.movesTogether} both at once.")
+                            Words("Numbers remembered: ${share(r.recallAlone)} one at a time, ${share(r.recallTogether)} both at once.")
                         }
                         Words("Most people slow down when they do two things at once. This is only for seeing your own change over time.")
                     }

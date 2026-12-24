@@ -3,6 +3,7 @@ package app.tandem.core.log
 import app.tandem.core.checkin.CheckIn
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Fog
+import app.tandem.core.moves.Effort
 import app.tandem.core.moves.SlotDefaults
 import app.tandem.core.moves.ExerciseEntry
 import app.tandem.core.moves.ExerciseMapper
@@ -68,11 +69,12 @@ class MovesTest {
 
     @Test
     fun everyKeyStartsWithAGentleMoveThatHasASeatedVersion() {
-        assertEquals(4, SlotDefaults.moves.size)
-        assertEquals(4, SlotDefaults.moves.toSet().size)
+        assertEquals(20, SlotDefaults.moves.size)
+        assertEquals(15, SlotDefaults.moves.take(15).toSet().size)
         SlotDefaults.moves.forEach { id ->
             val m = RehabSet.all.first { it.id == id }
             assertFalse(m.jumping)
+            assertEquals(Effort.LOWER, m.effort)
             assertTrue(m.visibleAt(MoveLevel.GENTLE))
             assertTrue(m.seatedOption.isNotBlank())
         }

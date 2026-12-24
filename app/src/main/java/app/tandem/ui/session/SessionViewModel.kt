@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.tandem.audio.Chime
 import app.tandem.audio.Speaker
 import app.tandem.audio.VoiceListener
 import app.tandem.core.game.CueLook
@@ -111,6 +112,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private var voiceAllowed = false
     private var speaker: Speaker? = null
     private var speaking = false
+    private var chiming = false
     private var spokenCueId = -1
     private var revealed = false
     private var startedAt = 0L
@@ -178,7 +180,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (cueVoice != CueVoice.SCREEN && speaker == null) speaker = Speaker(getApplication())
         cueCounter++
-        if (!settings.pairHints) engine?.begin()
+        // With no pairs to look at first, the game begins here.
+        if (!settings.pairHints) {
+            engine?.begin()
+            startChime()
+        }
         publish()
         startBeat()
         (plan.goal as? SessionGoal.Minutes)?.let { startSoftTimer(it.count) }
@@ -292,13 +298,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val display = displayFor(e.state)
         val onCue = e.state.phase == Phase.CUE
         // Speak each new cue once; never listen while the phone is talking.
-        if (onCue && cueVoice != CueVoice.SCREEN && spokenCueId != cueCounter && display != null) {
+        if (onCue && !chiming && cueVoice != CueVoice.SCREEN && spokenCueId != cueCounter && display != null) {
             spokenCueId = cueCounter
             speak(display.spoken)
         }
         val asking = e.state.phase == Phase.RECALL && !recallShown
         // On a beat there is no "done" to listen for.
-        val listening = voiceAllowed && !speaking && !held && ((onCue && !e.plan.onABeat && display?.movesOnByItself != true) || asking)
+        val listening = voiceAllowed && !speaking && !chiming && !held && ((onCue && !e.plan.onABeat && display?.movesOnByItself != true) || asking)
         voice?.onPhrases = if (asking) ::heardRecall else null
         if (listening) voice?.start() else voice?.stop()
         _ui.value = SessionUi(
@@ -351,9 +357,27 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Start the first round after the pairs. */
     fun begin() {
         engine?.begin() ?: return
+        startChime()
         cueCounter++
         newCueShown()
         startBeat()
+    }
+
+    /**
+     * The soft chime as the first cue appears, if it is switched on. It never plays twice at once.
+     * A spoken first cue, and listening for "done", wait until it has finished.
+     */
+    private fun startChime() {
+        if (settings?.chime != true || chiming) return
+        chiming = true
+        viewModelScope.launch {
+            try {
+                Chime.play()
+            } finally {
+                chiming = false
+            }
+            if (engine?.state?.phase != Phase.DONE) publish()
+        }
     }
 
     /** Lets the current cue, or this step of it, last one beat. Taps don't move it on; time does. */
@@ -362,6 +386,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine ?: return
         if (held || !e.plan.onABeat || e.state.phase != Phase.CUE) return
         beatJob = viewModelScope.launch {
+            // A spoken first cue starts after the chime, so its beat does too.
+            while (chiming && cueVoice != CueVoice.SCREEN) delay(50)
             delay(e.beatSeconds * 1000L)
             val before = e.state.cueIndex to e.state.round
             moved(e.beatPassed(), newCue = e.state.cueIndex to e.state.round != before)

@@ -74,7 +74,8 @@ object SettingsCodec {
             flipEvery = gameOptions.flipEvery.coerceIn(GameOptions.FLIP_EVERY),
             spots = gameOptions.spots.take(GameOptions.SPOTS.last),
         ),
-        slotMoves = List(Slots.MAX_PAIRS) { i -> slotMoves.getOrNull(i) ?: Settings().slotMoves[i] },
+        // Keys added since these were saved start with a move that suits how the person moves.
+        slotMoves = app.tandem.core.moves.MoveFit.startingMoves(moveAbilities).mapIndexed { i, start -> slotMoves.getOrNull(i) ?: start },
         slotReps = Reps.forSlots(slotReps),
     )
 }
