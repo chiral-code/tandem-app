@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open this game in Tandem</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3ECE1,#1B1E22);--card:light-dark(#FAF6F0,#24282C);--ink:light-dark(#24282C,#F3ECE1);--soft:light-dark(#575C61,#B8B2A8);--line:light-dark(#B9AF9C,#5D5A50);--mark:light-dark(#74570F,#E8BA4C)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{width:min(100%,460px);padding:32px 20px;text-align:center}
+svg{width:72px;height:72px}
+.eyebrow{margin:14px 0 4px;color:var(--mark);font-size:14px;font-weight:600;letter-spacing:.14em}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere}
+p{margin:8px 0;color:var(--soft)}
+.go{display:block;margin:28px 0 12px;padding:16px 24px;border-radius:18px;background:#E8BA4C;color:#1B1E22;font-size:19px;font-weight:650;text-decoration:none}
+button{font:inherit;color:inherit;min-height:48px;padding:10px 20px;border:1px solid var(--soft);border-radius:24px;background:var(--card);cursor:pointer}
+details{margin-top:28px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 18px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+code{display:block;overflow-wrap:anywhere;margin:12px 0;font:14px/1.6 ui-monospace,Consolas,Menlo,monospace;user-select:all}
+a{color:var(--mark)}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 108 108" role="img" aria-label="Tandem"><rect width="108" height="108" rx="26" fill="#24282C"/><path transform="translate(17.42 22.14) scale(.118)" d="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298" fill="none" stroke="#E8BA4C" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="eyebrow">A TANDEM GAME</p>
+<h1 id="name">Your game is ready</h1>
+<p id="about">Someone made this game for you to play in the Tandem app.</p>
+<a id="go" class="go" href="#">Open in Tandem</a>
+<p id="help" role="status"></p>
+<details id="more">
+<summary>If it doesn't open</summary>
+<p>Tandem is an Android app, and it needs to be on this phone first. You can also copy the code. In Tandem, tap Start, Continue, then Add a game code.</p>
+<code id="code"></code>
+<button id="copy" type="button">Copy the code</button> <span id="copied" role="status"></span>
+</details>
+<p style="margin-top:28px"><a href="index.html">What is Tandem?</a></p>
+</main>
+<script>
+{
+// Everything here happens in this browser. The game comes after the # in the address, which is never sent anywhere.
+const $ = id => document.getElementById(id), PREFIX = 'TANDEMG1', LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const hash = location.hash.toUpperCase().replace(/[^A-Z0-9]/g, ''), whole = hash.startsWith(PREFIX) && hash.length > PREFIX.length + 10;
+const query = new URLSearchParams(location.search), qr = query.has('qr') ? '?qr' : '';
+const android = /android/i.test(navigator.userAgent);
+
+/** The name inside the code. The app checks the whole code itself. */
+async function nameIn(code) {
+  const bytes = []; let held = 0, bits = 0;
+  for (const c of code.slice(PREFIX.length)) { held = held << 5 | LETTERS.indexOf(c); bits += 5; if (bits >= 8) { bits -= 8; bytes.push(held >> bits & 255); held &= (1 << bits) - 1; } }
+  const stream = new Blob([new Uint8Array(bytes.slice(0, -4))]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(stream).text()).name;
+}
+
+if (!whole) {
+  $('name').textContent = 'This link is missing its game';
+  $('about').textContent = 'Part of it may have been cut off. Try scanning or opening it again, or ask for a new one.';
+  $('go').hidden = $('more').hidden = true;
+} else {
+  $('code').textContent = PREFIX + '-' + hash.slice(PREFIX.length).match(/.{1,4}/g).join('-');
+  nameIn(hash).then(n => { if (n) { $('name').textContent = String(n).slice(0, 40); document.title = `${$('name').textContent} - Tandem`; } }).catch(() => {});
+  if (android) {
+    // If Tandem isn't on the phone, the browser comes back here and says so.
+    const back = location.origin + location.pathname + '?missing' + (qr ? '&qr' : '') + '#' + hash;
+    $('go').href = `intent://game/${hash}${qr}#Intent;scheme=tandem;package=app.tandem;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+    if (query.has('missing')) { $('help').textContent = "Tandem isn't on this phone yet, or it's an older version."; $('more').open = true; }
+  } else {
+    $('go').hidden = true;
+    $('about').textContent = 'Open this link on an Android phone that has Tandem, or use the code below.';
+    $('more').open = true;
+  }
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').textContent); $('copied').textContent = 'Copied.'; } catch { getSelection().selectAllChildren($('code')); $('copied').textContent = 'Selected. Now copy it.'; } };
+}
+</script>
+</body>
+</html>

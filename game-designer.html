@@ -61,12 +61,23 @@ ul{margin:8px 0;padding-left:20px}ol{padding-left:22px;margin:8px 0}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}#side{position:sticky;top:20px;align-self:start}#cue{width:min(100%,270px)}}
 #side{display:grid;gap:20px}
+#story{margin:6px 0 0;padding:0;list-style:none;font-size:17px;line-height:1.75}
+#story li{padding-block:5px;display:flex;gap:12px;align-items:center}#story svg{flex:none;width:38px;height:38px}
+#story a{color:var(--mark);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding-block:4px}
+.scan{display:grid;gap:18px;margin-block:18px}
+.scan figure:last-child{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+.scan figure{margin:0}.scan figcaption{margin-top:8px;font-size:15px;color:var(--soft)}
+#qr{margin:0!important;width:min(100%,330px)!important}
+#phone{background:#1B1E22;color:#F3ECE1;border:1px solid var(--line);border-radius:26px;min-height:190px;display:grid;place-content:center;justify-items:center;gap:4px;padding:14px 10px 18px;text-align:center}
+#phone small{color:#E8BA4C;font-size:9px;font-weight:600;letter-spacing:.1em}#phone b{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+#phone i{font-style:normal;margin-top:10px;width:78px;height:78px;border-radius:50%;background:#24282C;border:2px solid #E8BA4C;box-shadow:0 0 0 7px #443D2D;display:grid;place-content:center;justify-items:center;color:#E8BA4C;font-weight:600}
+#phone i::before{content:"";border-left:13px solid #E8BA4C;border-block:8px solid transparent;margin-bottom:4px}
 </style>
 </head>
 <body>
 <header>
 <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#24282C"/><g transform="translate(17.42 22.14) scale(.118)"><path d="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298" fill="none" stroke="#E8BA4C" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
-<div><h1>Tandem game designer</h1><p>Pick a game, set it up, and play it in the Tandem app. What you design stays in this browser until you share its code.</p></div>
+<div><h1>Tandem game designer</h1><p>Pick a game, set it up, then scan its QR code to open it in the Tandem app. What you design stays in this browser until you share it.</p></div>
 </header>
 <main>
 <div>
@@ -91,17 +102,25 @@ ul{margin:8px 0;padding-left:20px}ol{padding-left:22px;margin:8px 0}
 <h2 id="h1d">Play it in Tandem</h2>
 <label for="name">Name this game</label>
 <input id="name" type="text" maxlength="40" autocomplete="off">
-<ul id="words"></ul>
+<div class="scan">
+<figure><svg id="qr" role="img" aria-label="QR code that opens this game in Tandem. The same game is in the link and the code below."></svg>
+<figcaption><b>1. Scan it</b> with an Android phone's camera, open the link, and tap Open in Tandem.</figcaption></figure>
+<figure><div id="phone" role="img"><svg viewBox="0 0 108 108" width="26" height="26" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#282B30"/><path transform="translate(17.42 22.14) scale(.118)" d="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298" fill="none" stroke="#E8BA4C" stroke-width="40" stroke-linecap="round"/></svg><small>FROM A QR CODE</small><b></b><i>Start</i></div>
+<figcaption><b>2. Tap Start.</b> A short check-in comes first, then the game in words, like below.</figcaption></figure>
+</div>
 <p id="missing"></p>
-<div class="row"><button id="copy" class="go" type="button">Copy the game code</button><span id="copied" role="status"></span></div>
-<svg id="qr" role="img" aria-label="QR picture of the game code. The same code is written below."></svg>
-<code id="code"></code>
-<ol><li>On the phone, open its camera and point it at the picture. Copy the text it shows. Or send yourself the code.</li><li>In Tandem, tap Start, then Continue, then Add a game code.</li><li>Paste it, read what it sets up, and save it.</li></ol>
+<div class="row"><a id="here" class="go" hidden style="display:none;text-decoration:none">Open it in Tandem</a><button id="copylink" class="go" type="button">Copy the link</button><button id="copy" class="plain" type="button">Copy the code</button><span id="copied" role="status"></span></div>
+<details style="margin-top:16px"><summary><b>The code itself</b></summary><div class="in"><p class="soft">For when a camera won't do. In Tandem, tap Start, Continue, then Add a game code, and paste it.</p><code id="code"></code></div></details>
 <p class="soft">Each person's own check-in, seat and program still apply, and can only make it gentler. If anything hurts or feels wrong, stop.</p>
+</section>
+<section class="box" aria-labelledby="h1f">
+<h2 id="h1f">The game, in words</h2>
+<p class="soft">This is what the player reads before they start. They can tap the underlined words to change them, and so can you.</p>
+<ul id="story"></ul>
 </section>
 <section class="box" aria-labelledby="h1e">
 <h2 id="h1e">Change a game you have</h2>
-<label for="open">Paste its code here</label>
+<label for="open">Paste its link or code here</label>
 <textarea id="open" spellcheck="false" autocomplete="off"></textarea>
 <div class="row"><button id="load" class="plain" type="button">Open this game</button><button id="undo" class="plain" type="button" disabled>Undo</button><button id="fresh" class="plain" type="button">Start over</button></div>
 <p id="opened" role="status"></p>
@@ -160,20 +179,34 @@ function sane(s) {
 }
 const voiceOf = s => s.voice === 'VOICE_ONLY' && !game(s.game).voiceOnly ? 'SCREEN_AND_VOICE' : s.voice;
 
-/** Every choice, one plain line each: the same lines the app shows before it saves a game. */
-function words(s) {
-  const other = s.pairKind === 'COLOR_LETTER' ? 'letter' : 'shape';
-  const own = {
-    REMEMBER_PAIR: `${PAIR_KIND[s.pairKind]}. You see the ${s.direction === 'BY_COLOR' ? 'color' : other}`,
-    SEQUENCE: `${s.sequenceLength} cues at a time`, ONE_BACK: s.back === 1 ? 'One cue back' : 'Two cues back',
-    COUNT_RECALL: `${COUNT[s.countKind]}, ${s.recallLength} at a time`, RULE_SWITCH: `The rule flips every ${s.flipEvery} cues`,
-    GAME_ROOM: spots(s).length ? 'Spots: ' + spots(s).join(', ') : null}[s.game];
-  return [game(s.game).title, own, s.look === 'JUST_COLOR' && canBePlain(s) ? 'Just color' : null,
-    oneMove(s) ? `One move, kept going: ${move(s.moves[0]).name}`
-      : `${s.pairs} pairs: ` + s.moves.slice(0, s.pairs).map((m, i) => holds(s, i) ? 'Hold still' : move(m).name + (s.reps[i] > 1 && !onBeat(s) ? ` (${repWords(s.reps[i])})` : '')).join(', '),
-    VOICE[voiceOf(s)], onBeat(s) ? `On a beat, every ${Math.max(s.beat, minBeat(s))} seconds, in rounds of ${s.round} seconds` : `${seconds(s.pace)} of rest between cues`,
-    recallOn(s) && !oneMove(s) ? 'Recall card' : null, s.hints ? 'Pair hints' : null, s.shuffle ? 'Shuffled pairs' : null, s.challenge && !onBeat(s) && !oneMove(s) ? 'Reps challenge' : null].filter(Boolean);
+/** The game in plain sentences, the same as the app's (GameStory.kt; a test compares them). Parts with a row can be changed. */
+const listOf = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function exerciseWords(s, i) {
+  if (s.game === 'PATTERNS') return F.patterns[i][0].toUpperCase() + F.patterns[i].slice(1) + ' pattern';
+  if (s.game !== 'REMEMBER_PAIR') return keyWords(s, i);
+  return s.direction === 'BY_OTHER' ? F.colors[colorOf(i)].word : s.pairKind === 'COLOR_LETTER' ? LETTERS[i] : shapeOf(i)[0].toUpperCase() + shapeOf(i).slice(1);
 }
+function story(s) {
+  const g = game(s.game), other = s.pairKind === 'COLOR_LETTER' ? 'letter' : 'shape', byColor = s.direction === 'BY_COLOR';
+  const own = {
+    REMEMBER_PAIR: ['Each pair is ', [`a color and a ${other}`, 'own'], '. You see ', [byColor ? 'the color' : `the ${other}`, 'own'], ` and recall the ${byColor ? other : 'color'}.`],
+    SEQUENCE: ['You remember ', [`${s.sequenceLength} cues`, 'own'], ' at a time.'],
+    ONE_BACK: ['You look back ', [s.back === 1 ? 'one cue' : 'two cues', 'own'], '.'],
+    COUNT_RECALL: [[{NUMBERS: 'Numbers', LETTERS: 'Letters', BOTH: 'Numbers and letters'}[s.countKind], 'own'], ' go by, and you remember ', [`${s.recallLength} at a time`, 'own'], '.'],
+    RULE_SWITCH: ['The rule flips ', [`every ${s.flipEvery} cues`, 'own'], '.'],
+    GAME_ROOM: spots(s).length ? ['The spots are ', [listOf(spots(s)), 'own'], '.'] : ['First, ', ['name the spots in your room', 'own'], '.']}[s.game];
+  const pairs = oneMove(s) ? [{parts: ['Keep ', [move(s.moves[0]).name, 'move0'], ' going the whole time.']}]
+    : [{parts: ['There are ', [`${s.pairs} pairs`, 'pairs'], ' to remember.']}, ...Array.from({length: s.pairs}, (_, i) => ({slot: i, parts: holds(s, i) ? [`${exerciseWords(s, i)} means hold still.`]
+      : [`${exerciseWords(s, i)} means `, [move(s.moves[i]).name, 'move' + i], ...(onBeat(s) ? [] : [', ', [repWords(s.reps[i]), 'pairs']]), '.']}))];
+  const how = {SCREEN: 'on the screen', SCREEN_AND_VOICE: 'on the screen and out loud', VOICE_ONLY: 'out loud only'}[voiceOf(s)];
+  const pace = onBeat(s) ? ['A new cue comes ', [`every ${Math.max(s.beat, minBeat(s))} seconds`, 'pace'], ', in rounds of ', [`${s.round} seconds`, 'pace'], '.']
+    : s.pace === 0 ? ['When you finish one, the next comes ', ['right away', 'pace'], '.'] : ['When you finish one, you rest for ', [seconds(s.pace), 'pace'], ' before the next.'];
+  const on = [s.hints && 'pair hints', s.shuffle && 'shuffled pairs', recallOn(s) && !oneMove(s) && 'a recall card', s.challenge && !onBeat(s) && !oneMove(s) && 'a reps challenge'].filter(Boolean);
+  return [{parts: [`${g.title}. ${g.detail}`]}, own && {parts: own}, ...pairs,
+    {parts: ['Cues come ', [how, 'voice'], ...(canBePlain(s) ? [', as ', [s.look === 'JUST_COLOR' ? 'just a color' : 'a color and shape', 'look']] : []), '.']},
+    {parts: pace}, {parts: ['Extras: ', [on.length ? listOf(on) : 'none', 'extras'], '.']}].filter(Boolean);
+}
+const storyText = s => story(s).map(l => l.parts.map(p => Array.isArray(p) ? p[0] : p).join(''));
 
 // ---- Codes: packed small, in letters that don't look alike, with a check at the end
 const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', PREFIX = 'TANDEMG1';
@@ -206,9 +239,11 @@ async function encode(s) {
   const b = await deflate(new TextEncoder().encode(JSON.stringify(pack(s))));
   return PREFIX + '-' + toLetters(new Uint8Array([...b, ...crc(b)])).match(/.{1,4}/g).join('-');
 }
+const PAGE = 'https://chiral-code.github.io/tandem-app/play.html';
+const linkFor = (code, inQr) => `${PAGE}${inQr ? '?qr' : ''}#${code.replaceAll('-', '')}`;
 /** Returns a game, or throws words that say what is wrong. */
 async function decode(text) {
-  const t = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const at = text.toUpperCase().indexOf(PREFIX), t = text.slice(Math.max(0, at)).split('?')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!t) throw 'Paste a code first.';
   if (!t.startsWith(PREFIX)) throw t.startsWith('TANDEM1') ? "That's a program code, not a game. It goes in the app's Settings, under Programs and clinicians." : 'A game code starts with TANDEMG1.';
   const all = fromLetters(t.slice(PREFIX.length)), body = all?.slice(0, -4);
@@ -221,7 +256,7 @@ async function decode(text) {
     recall: u.recall, hints: u.pairHints, shuffle: u.shufflePairs, challenge: u.repsChallenge, sequenceLength: o.sequenceLength ?? 3, flipEvery: o.flipEvery ?? 3, back: o.back ?? 1, recallLength: o.recallLength ?? 3});
 }
 
-// ---- QR picture (letters and numbers mode, low correction, any size up to 40)
+// ---- QR picture (low correction, any size up to 40)
 const EC = [0,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30];
 const BLOCKS = [0,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25];
 const gfMul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = z << 1 ^ (z >>> 7) * 0x11D; z ^= (y >>> i & 1) * x; } return z; };
@@ -234,10 +269,12 @@ function remainder(data, degree) {
   return r;
 }
 function qr(text) {
-  const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+  const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', at = text.indexOf('#') + 1, bytes = new TextEncoder().encode(text.slice(0, at)); text = text.slice(at);
+  const size = v => (bytes.length ? 4 + (v < 10 ? 8 : 16) + bytes.length * 8 : 0) + 4 + (v < 10 ? 9 : v < 27 ? 11 : 13) + Math.floor(text.length / 2) * 11 + text.length % 2 * 6;
   let v = 1, room = 0;
-  for (;; v++) { if (v > 40) return null; room = (rawBits(v) >> 3) - EC[v] * BLOCKS[v]; if (4 + (v < 10 ? 9 : v < 27 ? 11 : 13) + Math.floor(text.length / 2) * 11 + text.length % 2 * 6 <= room * 8) break; }
+  for (;; v++) { if (v > 40) return null; room = (rawBits(v) >> 3) - EC[v] * BLOCKS[v]; if (size(v) <= room * 8) break; }
   const bits = [], put = (n, len) => { for (let i = len - 1; i >= 0; i--) bits.push(n >>> i & 1); };
+  if (bytes.length) { put(4, 4); put(bytes.length, v < 10 ? 8 : 16); for (const b of bytes) put(b, 8); }
   put(2, 4); put(text.length, v < 10 ? 9 : v < 27 ? 11 : 13);
   for (let i = 0; i < text.length; i += 2) i + 1 < text.length ? put(A.indexOf(text[i]) * 45 + A.indexOf(text[i + 1]), 11) : put(A.indexOf(text[i]), 6);
   put(0, Math.min(4, room * 8 - bits.length)); while (bits.length % 8) bits.push(0);
@@ -311,10 +348,12 @@ function keyWords(s, i) {
   if (s.game === 'INK_VS_WORD' || plain(s)) return c;
   return `${c} ${shapeOf(i)}`;
 }
+/** The half of a key its exercise belongs to. */
+const exerciseFace = (s, i) => s.game === 'REMEMBER_PAIR' ? face({...s, direction: s.direction === 'BY_COLOR' ? 'BY_OTHER' : 'BY_COLOR'}, i) : face(s, i, s.game === 'INK_VS_WORD' ? 'key' : undefined);
 const doWords = (s, i) => holds(s, i) ? 'Hold still' : move(s.moves[i]).name + (s.reps[i] > 1 && !onBeat(s) ? ', ' + repWords(s.reps[i]) : '');
 
 // ---- The page
-let S = blank(), past = [], turn = 0, shown = false, openGroup = 'SPOTTING', openRow = null, copies = 0;
+let link = '', S = blank(), past = [], turn = 0, shown = false, openGroup = 'SPOTTING', openRow = null, copies = 0;
 try { const kept = JSON.parse(localStorage.getItem('tandem-designer')); if (kept) S = sane(kept); } catch {}
 openGroup = game(S.game).group;
 
@@ -397,11 +436,16 @@ function drawStage() {
 async function drawCode() {
   const mine = ++copies, code = await encode(S);
   if (mine !== copies) return;
-  $('words').innerHTML = words(S).map(w => `<li>${esc(w)}</li>`).join('');
+  $('story').innerHTML = story(S).map(l => `<li>${l.slot === undefined ? '' : `<svg viewBox="0 0 200 200" aria-hidden="true">${exerciseFace(S, l.slot)}</svg>`}<span>` + l.parts.map(p => Array.isArray(p) ? `<a href="#r-${p[1].startsWith('move') ? 'pairs' : p[1]}" data-go="${p[1]}">${esc(p[0])}</a>` : esc(p)).join('') + '</span></li>').join('');
+  $('phone').querySelector('b').textContent = cleanName(S);
+  $('phone').setAttribute('aria-label', `The first screen on the phone: the words From a QR code, the name ${cleanName(S)}, and one round Start button.`);
   $('name').placeholder = cleanName({...S, name: ''});
   $('missing').textContent = S.game === 'GAME_ROOM' && spots(S).length < 2 ? 'Name at least two spots, in Game options, or the app will ask for them.' : '';
   $('code').textContent = code; $('copied').textContent = '';
-  const m = qr(code), el = $('qr');
+  link = linkFor(code);
+  const phoneHere = /android/i.test(navigator.userAgent), here = $('here'); here.hidden = !phoneHere; here.style.display = phoneHere ? 'inline-flex' : 'none'; here.style.alignItems = 'center';
+  here.href = `intent://game/${code.replaceAll('-', '')}#Intent;scheme=tandem;package=app.tandem;S.browser_fallback_url=${encodeURIComponent(link.replace('#', '?missing#'))};end`;
+  const m = qr(linkFor(code, true)), el = $('qr');
   el.style.display = m ? '' : 'none';
   if (m) { el.setAttribute('viewBox', `0 0 ${m.length + 8} ${m.length + 8}`); el.innerHTML = `<path fill="#000" shape-rendering="crispEdges" d="${m.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('')}"/>`; }
 }
@@ -418,8 +462,15 @@ document.addEventListener('click', e => {
   else if (b.dataset.act === 'addspot') change({spots: [...S.spots, '']});
   else if (b.dataset.act === 'dropspot') change({spots: S.spots.slice(0, -1)});
 });
+// Underlined words in the sentences open the choice behind them.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-go]'); if (!a) return; e.preventDefault();
+  const to = a.dataset.go, row = to.startsWith('move') ? 'pairs' : to; openRow = row; drawChoices();
+  const target = to.startsWith('move') ? $(to) : document.querySelector(`#r-${row}>summary`);
+  target.scrollIntoView({block: 'center'}); target.focus({preventScroll: true});
+});
 // One row open at a time, as in the app.
-document.addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS') return; const [kind, id] = [d.id[0], d.id.slice(2)];
+document.addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || !d.id) return; const [kind, id] = [d.id[0], d.id.slice(2)];
   if (kind === 'g') { if (d.open && openGroup !== id) { openGroup = id; drawChoices(); } else if (!d.open && openGroup === id) { openGroup = null; drawChoices(); } }
   else { if (d.open && openRow !== id) { openRow = id; drawChoices(); } else if (!d.open && openRow === id) openRow = null; } }, true);
 document.addEventListener('change', e => { const t = e.target;
@@ -430,14 +481,15 @@ document.addEventListener('input', e => { const t = e.target;
   if (t.id === 'name') { S.name = t.value; draw(false); } });
 $('next').onclick = () => { turn++; shown = false; drawStage(); };
 $('show').onclick = () => { shown = !shown; drawStage(); };
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').textContent); $('copied').textContent = 'Copied.'; } catch { getSelection().selectAllChildren($('code')); $('copied').textContent = 'Selected. Copy it with your keyboard or a long press.'; } };
+$('copylink').onclick = async () => { try { await navigator.clipboard.writeText(link); $('copied').textContent = 'Link copied.'; } catch { $('copied').textContent = "This browser didn't allow it. Copy the code instead."; } };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').textContent); $('copied').textContent = 'Code copied.'; } catch { $('code').closest('details').open = true; getSelection().selectAllChildren($('code')); $('copied').textContent = 'Selected. Copy it with your keyboard or a long press.'; } };
 $('undo').onclick = () => { if (past.length) { S = sane(JSON.parse(past.pop())); $('name').value = S.name; draw(); } };
 $('fresh').onclick = () => { change(blank()); $('name').value = ''; openGroup = 'SPOTTING'; openRow = null; turn = 0; draw(); $('opened').textContent = 'Started over. Undo brings the last game back.'; };
 $('load').onclick = async () => { try { const g = await decode($('open').value); change(g); $('name').value = S.name; openGroup = game(S.game).group; turn = 0; shown = false; draw(); $('opened').textContent = `Opened ${S.name || cleanName(S)}.`; $('open').value = ''; } catch (m) { $('opened').textContent = typeof m === 'string' ? m : 'That code could not be opened.'; } };
 
 const begin = d => { if (d?.S) { S = sane(d.S); openGroup = d.openGroup ?? null; openRow = d.openRow ?? null; } $('name').value = S.name; draw(); };
 begin();
-window.tandemDesigner = {blank, sane, words, encode, decode, qr, cleanName, facts: F};
+window.tandemDesigner = {blank, sane, story: storyText, linkFor, encode, decode, qr, cleanName, facts: F};
 }
 </script>
 </body>
