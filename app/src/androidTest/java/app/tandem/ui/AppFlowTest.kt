@@ -37,6 +37,8 @@ class AppFlowTest : UiTestBase() {
         tap("Wheelchair")
         tap("Continue")
         waitFor("Choose a starting level")
+        tap("Continue")
+        waitFor("Feeling worse afterwards")
         tap("Start using Tandem")
         waitFor("MOVE & REMEMBER")
         // Home is just the greeting and Start; the check-in comes after Start.
@@ -282,7 +284,7 @@ class AppFlowTest : UiTestBase() {
         tap("Light")
         // Setup can be gone through again without losing anything.
         tap("Go through setup again")
-        waitFor("Step 1 of 4", substring = true)
+        waitFor("Step 1 of 5", substring = true)
         repeat(3) { tap("Continue") }
         waitFor("Choose a starting level")
         // No two levels read the same.
@@ -290,6 +292,7 @@ class AppFlowTest : UiTestBase() {
         val levels = rule.onAllNodesWithText("no equipment. ", substring = true, useUnmergedTree = true).fetchSemanticsNodes()
             .map { n -> n.config[SemanticsProperties.Text].joinToString(" ") }
         assertEquals(4, levels.distinct().size)
+        tap("Continue")
         tap("Done")
         // It ends where it began.
         waitFor("Made for you")

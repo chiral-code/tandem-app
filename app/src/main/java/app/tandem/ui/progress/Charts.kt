@@ -128,7 +128,7 @@ private val LEVELS = listOf(Fog.CLEAR, Fog.A_BIT, Fog.FOGGY)
 
 /** Offers a check-up, and shows the ones before. Offered, never pushed. */
 @Composable
-fun CheckUpCard(done: List<CheckUpResult>, hardDay: Boolean, onStart: () -> Unit, today: LocalDate = LocalDate.now()) {
+fun CheckUpCard(done: List<CheckUpResult>, hardDay: Boolean, onStart: () -> Unit, today: LocalDate = LocalDate.now(), protecting: Boolean = false) {
     val last = done.maxByOrNull { it.savedAtMillis }
     val monthPassed = last != null && ChronoUnit.DAYS.between(LocalDate.parse(last.date), today) >= CheckUp.MONTH_DAYS
     SectionTitle("Check-ups")
@@ -138,7 +138,8 @@ fun CheckUpCard(done: List<CheckUpResult>, hardDay: Boolean, onStart: () -> Unit
         done.sortedBy { it.savedAtMillis }.takeLast(SHOWN).forEach { r ->
             Text("${LocalDate.parse(r.date).format(short)}: ${TwoThings.sentence(r, "You")}", style = MaterialTheme.typography.bodyLarge)
         }
-        if (monthPassed) Note("It's been a month, if you'd like another.")
+        if (protecting) Note("This is three minutes of effort, which may be longer than your sessions. Skipping it is fine.")
+        if (monthPassed && !protecting) Note("It's been a month, if you'd like another.")
         if (hardDay) Note("Today is a gentler day. Another day may tell you more, and it's fine to go ahead anyway.")
         SecondaryButton(if (done.isEmpty()) "Try a check-up" else "Do another check-up", onStart)
     }

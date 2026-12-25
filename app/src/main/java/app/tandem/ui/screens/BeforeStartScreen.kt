@@ -32,18 +32,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.tandem.core.checkin.AfterAsk
 import app.tandem.core.checkin.Afterward
 import app.tandem.core.checkin.DayShape
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.log.LogData
 import app.tandem.core.session.SessionGoal
 import app.tandem.core.session.Suggestion
+import app.tandem.data.Settings
 import app.tandem.ui.components.DayGlyph
 import app.tandem.ui.components.Note
 import app.tandem.ui.components.Page
 import app.tandem.ui.components.PrimaryButton
+import app.tandem.ui.components.ProtectMinutes
 import app.tandem.ui.components.SecondaryButton
 import app.tandem.ui.components.SoftCard
 import app.tandem.ui.session.acceptText
@@ -65,9 +69,12 @@ fun BeforeStartScreen(
     onGoal: (SessionGoal?) -> Unit,
     onContinue: () -> Unit,
     onBack: () -> Unit,
-    nextDayDue: String? = null,
-    onNextDay: (sessionDate: String, Afterward?) -> Suggestion = { _, _ -> Suggestion.None },
+    nextDayDue: AfterAsk? = null,
+    onNextDay: (AfterAsk, Afterward?) -> Suggestion = { _, _ -> Suggestion.None },
     onAcceptSuggestion: (Suggestion) -> Unit = {},
+    /** "Protect my energy": the minutes for a session, or null when it is off. */
+    protectMinutes: Int? = null,
+    onSettings: ((Settings) -> Settings) -> Unit = {},
 ) {
     val tints = LocalCardTints.current
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
@@ -86,6 +93,16 @@ fun BeforeStartScreen(
         onBack = onBack,
         bottom = { PrimaryButton("Continue", onContinue) },
     ) {
+        // Protecting energy: feeling worse comes first, then one short time that ends the session by itself.
+        if (protectMinutes != null) {
+            NextDayCard(nextDayDue, onNextDay, onAcceptSuggestion, protectMinutes, onSettings, onRest = onBack)
+            SoftCard {
+                Text("How much today?", style = MaterialTheme.typography.titleLarge)
+                ProtectMinutes(protectMinutes, onSettings)
+                ProtectEnergy.easingNote(log.afterDays, LocalDate.now())?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                Note("Protect my energy is on. The session ends by itself after this, and you can stop any time.")
+            }
+        } else
         // A time or a number of cues, never both: picking one lets go of the other.
         // A gentle note shows when it is reached; nothing stops by itself.
         SoftCard {
@@ -103,7 +120,7 @@ fun BeforeStartScreen(
         }
 
         // The day after a session: one tap, asked once, skippable.
-        NextDayCard(nextDayDue, onNextDay, onAcceptSuggestion)
+        if (protectMinutes == null) NextDayCard(nextDayDue, onNextDay, onAcceptSuggestion)
 
         // How are you arriving today? Saved as you tap; skipping is fine.
         SoftCard(color = tints.butter) {
@@ -211,20 +228,25 @@ private fun PickChip(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NextDayCard(
-    due: String?,
-    onAnswer: (String, Afterward?) -> Suggestion,
+    due: AfterAsk?,
+    onAnswer: (AfterAsk, Afterward?) -> Suggestion,
     onAccept: (Suggestion) -> Unit,
+    protectMinutes: Int? = null,
+    onSettings: ((Settings) -> Settings) -> Unit = {},
+    onRest: () -> Unit = {},
 ) {
+    var easeOff by rememberSaveable { mutableStateOf(false) }
     var offer by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Suggestion>(Suggestion.None) }
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
     if (due != null) {
         SoftCard {
-            Text("How did yesterday's session sit with you?", style = MaterialTheme.typography.titleLarge)
+            Text(due.question, style = MaterialTheme.typography.titleLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Afterward.entries.forEach { a ->
                     PickChip(a.word, false, {
                         val s = onAnswer(due, a)
+                        if (protectMinutes != null && a == Afterward.WORSE) { easeOff = true; return@PickChip }
                         pending = s
                         offer = when {
                             s != Suggestion.None -> suggestionText(s)
@@ -237,6 +259,20 @@ private fun NextDayCard(
                 }
             }
             TextButton(onClick = { onAnswer(due, null) }) { Text("Skip") }
+        }
+    } else if (easeOff) {
+        // Felt worse while protecting energy: less, or nothing at all, today. Said once, kindly.
+        SoftCard {
+            Text("Thanks for telling me. Let's do less for now.", style = MaterialTheme.typography.titleLarge)
+            Text("A rest day counts, and so does a shorter session.", style = MaterialTheme.typography.bodyLarge)
+            PrimaryButton("Rest today", { easeOff = false; onRest() })
+            if (protectMinutes != null && protectMinutes > ProtectEnergy.MINUTES.first) {
+                SecondaryButton("Make sessions 1 minute shorter", {
+                    onSettings { it.copy(protectMinutes = (it.protectMinutes - 1).coerceIn(ProtectEnergy.MINUTES)) }
+                    easeOff = false
+                })
+            }
+            TextButton(onClick = { easeOff = false }) { Text("Close") }
         }
     } else if (offer != null) {
         SoftCard {

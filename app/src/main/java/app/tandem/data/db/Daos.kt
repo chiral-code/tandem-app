@@ -230,7 +230,7 @@ interface CheckUpDao {
 
 @Dao
 interface NextDayDao {
-    @Query("SELECT * FROM next_day_check WHERE profileId = :profileId ORDER BY sessionDate")
+    @Query("SELECT * FROM next_day_check WHERE profileId = :profileId ORDER BY sessionDate, dayAfter")
     fun observe(profileId: Long): Flow<List<NextDayEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

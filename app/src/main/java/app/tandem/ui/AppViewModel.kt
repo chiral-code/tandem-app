@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tandem.audio.Speaker
+import app.tandem.core.checkin.AfterAsk
 import app.tandem.core.checkin.Afterward
 import app.tandem.core.checkin.CheckIn
 import app.tandem.core.checkin.NextDay
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.session.Suggestion
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
@@ -35,6 +37,7 @@ import app.tandem.data.InUse
 import app.tandem.data.Program
 import app.tandem.data.allowed
 import app.tandem.data.apply
+import app.tandem.data.db.LogMapping
 import app.tandem.core.program.ProgramLimits
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -200,16 +203,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         emitAll(s.profile.flatMapLatest { s.db.nextDay().observe(it) })
     }
 
-    /** The session day to ask "How did yesterday's session sit with you?" about, or null. */
-    val nextDayDue: StateFlow<String?> = kotlinx.coroutines.flow.combine(log, nextDayRows) { l, rows ->
-        NextDay.due(LocalDate.now(), l.sessions.map { it.date }, rows.map { it.sessionDate })
+    /** "How did yesterday's session sit with you?", or a later day while protecting energy. Null when nothing is due. */
+    val nextDayDue: StateFlow<AfterAsk?> = kotlinx.coroutines.flow.combine(log, nextDayRows, settings) { l, rows, s ->
+        ProtectEnergy.ask(LocalDate.now(), l.sessions.map { it.date }, LogMapping.afterDays(rows), s?.protectEnergy == true)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Saves the answer (null when skipped) and returns any gentler-next-time offer. */
-    fun answerNextDay(sessionDate: String, answer: Afterward?): Suggestion {
+    fun answerNextDay(ask: AfterAsk, answer: Afterward?): Suggestion {
         viewModelScope.launch {
             val s = StorageProvider.get(getApplication())
-            s.db.nextDay().put(app.tandem.data.db.NextDayEntity(s.profileId, sessionDate, answer?.name, System.currentTimeMillis()))
+            s.db.nextDay().put(app.tandem.data.db.NextDayEntity(s.profileId, ask.sessionDate, answer?.name, System.currentTimeMillis(), ask.dayAfter))
         }
         val st = settings.value ?: return Suggestion.None
         return limits.allowed(NextDay.suggestion(answer, st.game, st.repsChallenge), st)

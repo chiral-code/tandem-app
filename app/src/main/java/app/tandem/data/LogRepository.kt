@@ -37,7 +37,7 @@ class LogRepository(context: Context) {
             }.combine(s.db.checkUps().observe(id)) { log, rows ->
                 log.copy(checkUps = rows.map(LogMapping::checkUp))
             }.combine(s.db.nextDay().observe(id)) { log, rows ->
-                log.copy(afterwards = LogMapping.afterwards(rows))
+                log.copy(afterwards = LogMapping.afterwards(rows), afterDays = LogMapping.afterDays(rows).filter { it.answer != null })
             }.onStart { emit(LogData()) } // nobody ever sees the last person's log while the next one loads
         }.flowOn(Dispatchers.Default).collect { _data.value = it }
     }

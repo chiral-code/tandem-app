@@ -69,7 +69,7 @@ internal fun PairsContent(
     stop: @Composable () -> Unit,
     onStart: () -> Unit,
 ) {
-    val round = "Round ${ui.state.round} of ${ui.plan.rounds}"
+    val round = ui.plan.roundWords(ui.state.round)
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
     // Where each pair's row ends in the list, to say how many are still below.

@@ -89,6 +89,8 @@ data class CareReport(
     val otherMoves: Int = 0,
     /** Session days answered with "Worse than usual" the day after. */
     val worseNextDay: List<LocalDate> = emptyList(),
+    /** How many days after each of those sessions they felt worse, when the days after were asked about too. */
+    val worseDays: Map<LocalDate, List<Int>> = emptyMap(),
     /** From a program, or null when none plans it. */
     val plannedPerWeek: Int? = null,
     /** The profile's code on a device with several, never a name. */
@@ -116,7 +118,7 @@ data class CareReport(
                     },
                     gates(s).takeIf { it > 0 }?.let { "Started moving again above their heart-rate ceiling" + if (it > 1) " $it times" else "" },
                 )
-            } + listOfNotNull("Worse than usual the next day".takeIf { d in worseNextDay })
+            } + listOfNotNull(worseWords(worseDays[d].orEmpty()).takeIf { d in worseNextDay })
             AskDay(d, what.joinToString(". "), that.map { it.game }.distinct().joinToString(", "), arrived(d))
         }
     }
@@ -200,7 +202,17 @@ data class CareReport(
                 sameMove = checkUps.filter { it.moveId == latest?.moveId }.takeLast(TwoThings.SHOWN),
                 otherMoves = here.count { it.moveId != latest?.moveId },
                 worseNextDay = data.afterwards.filterValues { it == Afterward.WORSE }.keys.mapNotNull(::parse).filter(::inRange).sorted(),
+                worseDays = data.afterDays.filter { it.answer == Afterward.WORSE }
+                    .mapNotNull { a -> parse(a.sessionDate)?.let { it to a.dayAfter } }
+                    .groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() },
             )
+        }
+
+        /** "Worse than usual the next day", or "2 and 3 days later". */
+        fun worseWords(days: List<Int>): String = "Worse than usual " + when {
+            days.isEmpty() || days == listOf(1) -> "the next day"
+            days.size == 1 -> "${days.single()} days later"
+            else -> days.dropLast(1).joinToString(", ") + " and ${days.last()} days later"
         }
 
         /** "Recall 3 of 4", rounded to whole answers. Null when nothing was asked. */

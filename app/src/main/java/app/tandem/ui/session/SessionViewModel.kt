@@ -127,7 +127,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private var capJob: Job? = null
     private var capReached = false
 
-    /** The session ended because it reached the program's time, not because anyone stopped. */
+    /** The session ended because it reached its longest time, not because anyone stopped. */
     var endedByCap = false
         private set
 
@@ -181,6 +181,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (cueVoice != CueVoice.SCREEN && speaker == null) speaker = Speaker(getApplication())
         cueCounter++
         // With no pairs to look at first, the game begins here.
+        capReached = false
+        endedByCap = false
         if (!settings.pairHints) {
             engine?.begin()
             startChime()
@@ -188,9 +190,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         publish()
         startBeat()
         (plan.goal as? SessionGoal.Minutes)?.let { startSoftTimer(it.count) }
-        capReached = false
-        endedByCap = false
-        plan.maxMinutes?.let { startCap(it) }
+        // While protecting energy the time is short, so looking over the pairs doesn't use it up.
+        if (!plan.protectEnergy || !settings.pairHints) plan.maxMinutes?.let { startCap(it) }
         followHeart(plan)
     }
 
@@ -234,7 +235,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun canGoOn(e: SessionEngine, rested: Int) =
         HeartGate.open(rested, e.plan.minRestSec, heartState(), e.plan.restLongerOnPurpose)
 
-    /** The program's session cap. Nothing is cut off: the round is finished first, then the session ends. */
+    /** The session's longest time. Nothing is cut off: the round (or the cue, while protecting energy) is finished first. */
     private fun startCap(minutes: Int) {
         capJob = viewModelScope.launch {
             delay(minutes * 60_000L)
@@ -356,7 +357,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start the first round after the pairs. */
     fun begin() {
-        engine?.begin() ?: return
+        val e = engine ?: return
+        e.begin()
+        if (e.plan.protectEnergy && capJob?.isActive != true) e.plan.maxMinutes?.let { startCap(it) }
         startChime()
         cueCounter++
         newCueShown()
@@ -399,6 +402,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine ?: return
         // A beat left over from a skipped cue must never land in the rest or on the recall card.
         beatJob?.cancel()
+        // Protecting energy: the time is up, so the cue just finished was the last one.
+        if (capReached && e.plan.protectEnergy && newCue && next.phase == Phase.CUE) return endForCap()
         when (next.phase) {
             Phase.CUE -> {
                 if (newCue) cueCounter++
@@ -640,7 +645,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         return SessionRecord(
             date = LocalDate.now().toString(),
             roundsDone = e.roundsCompleted,
-            roundsPlanned = e.plan.rounds,
+            // When time is what ends it, the rounds played are the rounds there were.
+            roundsPlanned = if (e.plan.protectEnergy && endedByCap) e.state.results.size else e.plan.rounds,
             cuesDone = e.cuesDone,
             game = e.plan.game.name,
             stoppedEarly = e.state.stoppedEarly,
@@ -650,7 +656,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             // The reps go in with the name, so the care-team record says how much was asked for.
             moves = moveNames.mapIndexed { i, n -> shownMoves[i].reps.let { r -> if (r > 1) "$n (${Reps.words(r)})" else n } }.distinct(),
             minutes = (((if (endedAt > startedAt) endedAt else SystemClock.elapsedRealtime()) - startedAt + 30_000L) / 60_000L).toInt().coerceAtLeast(1),
-            minutesPicked = (e.plan.goal as? SessionGoal.Minutes)?.count,
+            minutesPicked = if (e.plan.protectEnergy) e.plan.maxMinutes else (e.plan.goal as? SessionGoal.Minutes)?.count,
             rounds = roundHeartDone().let { e.state.results.mapIndexed { i, it -> app.tandem.core.log.RoundLine(it.done, it.skipped, recall = it.recall, recallLength = it.recallLength, peakHeart = peaks.getOrNull(i)) } },
             heartCeiling = e.plan.heartCeiling.takeIf { peaks.any { p -> p != null } },
             gatesSkipped = gatesSkipped,

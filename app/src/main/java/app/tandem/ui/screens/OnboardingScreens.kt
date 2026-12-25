@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -27,6 +31,7 @@ import app.tandem.ui.components.CueGlyph
 import app.tandem.ui.components.Note
 import app.tandem.ui.components.Page
 import app.tandem.ui.components.PrimaryButton
+import app.tandem.ui.components.ProtectEnergyContent
 import app.tandem.ui.components.SecondaryButton
 import app.tandem.ui.components.SectionTitle
 import app.tandem.ui.components.SoftCard
@@ -110,7 +115,7 @@ fun FontPickerContent(settings: Settings, onChange: ((Settings) -> Settings) -> 
 fun SetupFontScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
     Page(
         title = "Font and text size",
-        subtitle = "Step 1 of 4. Pick what reads best. You can change this any time in Settings.",
+        subtitle = "Step 1 of 5. Pick what reads best. You can change this any time in Settings.",
         onBack = onBack,
         bottom = { PrimaryButton("Continue", onNext) },
     ) {
@@ -123,7 +128,7 @@ fun SetupFontScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Un
 fun SetupColorsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
     Page(
         title = "Telling colors apart",
-        subtitle = "Step 2 of 4. Some games use these colors. You can change this any time in Settings.",
+        subtitle = "Step 2 of 5. Some games use these colors. You can change this any time in Settings.",
         onBack = onBack,
         bottom = { PrimaryButton("Continue", onNext) },
     ) {
@@ -153,7 +158,7 @@ fun MoveAbilityContent(settings: Settings, onChange: ((Settings) -> Settings) ->
 fun SetupMoveScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
     Page(
         title = "How do you move best?",
-        subtitle = "Step 3 of 4. Pick any that fit. You can skip this or change it any time in Settings.",
+        subtitle = "Step 3 of 5. Pick any that fit. You can skip this or change it any time in Settings.",
         onBack = onBack,
         bottom = { PrimaryButton(if (settings.moveAbilities.isEmpty()) "Skip for now" else "Continue", onNext) },
     ) {
@@ -166,17 +171,42 @@ fun SetupLevelScreen(
     settings: Settings,
     moves: List<app.tandem.core.moves.Move>,
     onChange: ((Settings) -> Settings) -> Unit,
-    onFinish: () -> Unit,
+    onNext: () -> Unit,
     onBack: () -> Unit,
 ) {
     Page(
         title = "Choose a starting level",
-        subtitle = "Step 4 of 4. Gentle is the default. Open More options to fine-tune any level. You can change it all any time in Settings.",
+        subtitle = "Step 4 of 5. Gentle is the default. Open More options to fine-tune any level. You can change it all any time in Settings.",
+        onBack = onBack,
+        bottom = { PrimaryButton("Continue", onNext) },
+    ) {
+        MoveLevelChoices(settings, moves, onChange)
+    }
+}
+
+/** One question, asked once. The answer isn't kept; only the switch is. */
+@Composable
+fun SetupEnergyScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onFinish: () -> Unit, onBack: () -> Unit) {
+    var yes by rememberSaveable { mutableStateOf(if (settings.protectEnergy) true else null) }
+    Page(
+        title = "Feeling worse afterwards",
+        subtitle = "Step 5 of 5. You can skip this or change it any time in Settings.",
         onBack = onBack,
         // Going through setup again from Settings ends where it began.
         bottom = { PrimaryButton(if (settings.onboarded) "Done" else "Start using Tandem", onFinish) },
     ) {
-        MoveLevelChoices(settings, moves, onChange)
+        Text(
+            "Do you sometimes feel much worse a day or more after doing too much?",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Note("It can follow moving, thinking or both. It is common with long COVID and ME/CFS.")
+        ChoiceCard(title = "Yes", selected = yes == true, onClick = { yes = true })
+        ChoiceCard(title = "No, or not that I know of", selected = yes == false, onClick = {
+            yes = false
+            onChange { it.withProtect(false, java.time.LocalDate.now().toString()) }
+        })
+        if (yes == true) SoftCard { ProtectEnergyContent(settings, moreNote = null, onChange) }
     }
 }
 

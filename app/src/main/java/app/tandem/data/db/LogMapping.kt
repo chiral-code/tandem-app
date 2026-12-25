@@ -1,5 +1,6 @@
 package app.tandem.data.db
 
+import app.tandem.core.checkin.AfterAnswer
 import app.tandem.core.checkin.Afterward
 import app.tandem.core.checkin.CheckIn
 import app.tandem.core.checkin.Energy
@@ -116,8 +117,11 @@ object LogMapping {
     fun checkUp(row: CheckUpEntity) =
         CheckUpResult(row.date, row.moveId, row.movesAlone, row.movesTogether, row.recallAlone, row.recallTogether, row.savedAt)
 
+    fun afterDays(rows: List<NextDayEntity>): List<AfterAnswer> = rows.map { AfterAnswer(it.sessionDate, it.dayAfter, enumOrNull<Afterward>(it.answer)) }
+
+    /** The hardest answer for each session day. They are listed from fine to worse. */
     fun afterwards(rows: List<NextDayEntity>): Map<String, Afterward> =
-        rows.mapNotNull { r -> enumOrNull<Afterward>(r.answer)?.let { r.sessionDate to it } }.toMap()
+        afterDays(rows).filter { it.answer != null }.groupBy { it.sessionDate }.mapValues { (_, a) -> a.maxOf { it.answer!! } }
 
     fun logData(checkIns: List<CheckInEntity>, sessions: List<SessionEntity>, rounds: List<RoundEntity>, stops: List<StopEventEntity> = emptyList()): LogData {
         val skipped = stops.filter { it.kind == StopKind.SKIPPED_GATE.name }.groupingBy { it.sessionId }.eachCount()

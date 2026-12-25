@@ -180,11 +180,12 @@ data class CheckUpEntity(
     val recallTogether: Double,
 )
 
-/** The next-day check-in for one session day. A null [answer] means it was skipped. */
-@Entity(tableName = "next_day_check", primaryKeys = ["profileId", "sessionDate"])
+/** How someone felt some days after a session day: usually the next day only. A null [answer] means it was skipped. */
+@Entity(tableName = "next_day_check", primaryKeys = ["profileId", "sessionDate", "dayAfter"])
 data class NextDayEntity(
     val profileId: Long,
     val sessionDate: String,
     val answer: String?,
     val savedAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "1") val dayAfter: Int = 1,
 )

@@ -2,6 +2,7 @@ package app.tandem.core.session
 
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Fog
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.Game
 import app.tandem.core.game.Slots
 
@@ -36,12 +37,19 @@ data class SessionPlan(
     val heartCeiling: Int? = null,
     /** The minimum rest was made longer by a program or a hard day, so nothing opens it sooner. */
     val restLongerOnPurpose: Boolean = false,
+    /** "Protect my energy": the session ends at its time, after the cue in hand, and more is never offered. */
+    val protectEnergy: Boolean = false,
 ) {
     init {
         require(pairs in Slots.MIN_PAIRS..Slots.MAX_PAIRS) { "pairs must be ${Slots.MIN_PAIRS}..${Slots.MAX_PAIRS}" }
     }
 
     val onABeat: Boolean get() = beatSec != null
+
+    private val usualCues: Int get() = if (protectEnergy) ProtectEnergy.CUES_PER_ROUND else CUES_PER_ROUND
+
+    /** "Round 2 of 5", or only "Round 2" when the time, not the rounds, is what ends it. */
+    fun roundWords(round: Int): String = if (protectEnergy) "Round $round" else "Round $round of $rounds"
 
     /** Count and Recall asks after every list, not only at the end of a round. */
     val recallEvery: Int get() = if (game == Game.COUNT_RECALL) listLength else 0
@@ -50,11 +58,13 @@ data class SessionPlan(
     private val beatsPerCue: Int get() = if (game == Game.SEQUENCE) 2 * listLength.coerceAtLeast(1) else 1
 
     /** Fills in how many cues a round holds: by time on a beat, and always whole lists in Count and Recall. */
-    fun sized(tapCues: Int = CUES_PER_ROUND): SessionPlan {
+    fun sized(mostCues: Int = CUES_PER_ROUND): SessionPlan {
+        val tapCues = minOf(mostCues, usualCues)
         val cues = beatSec?.let { Beat.cuesIn(roundSec, it, beatsPerCue) } ?: tapCues
         if (game != Game.COUNT_RECALL) return copy(cuesPerRound = cues)
         val list = listLength.coerceAtLeast(1)
         val lists = when {
+            protectEnergy -> 1
             onABeat -> (cues / list).coerceAtLeast(1)
             tapCues < CUES_PER_ROUND -> LISTS_PER_ROUND - 1
             else -> LISTS_PER_ROUND
@@ -127,7 +137,7 @@ object DayAdjuster {
         }
         // A slower beat or a shorter list holds a different number of cues.
         if (plan.onABeat || plan.game == Game.COUNT_RECALL) {
-            plan = plan.sized(tapCues = if (gentleness >= 3) 6 else SessionPlan.CUES_PER_ROUND)
+            plan = plan.sized(mostCues = if (gentleness >= 3) 6 else SessionPlan.CUES_PER_ROUND)
         }
 
         if (!plan.onABeat && plan.pauseBetweenCuesSec != usual.pauseBetweenCuesSec) {
@@ -160,7 +170,7 @@ object DayAdjuster {
         val lighter = if (gentleness >= 2) usual.game.lighter() else null
         // The reps challenge needs a tap for each rep, so it isn't offered on a beat.
         val canAddReps = !usual.repsChallenge && !usual.onABeat && usual.game != Game.COUNT_RECALL
-        val offerMore = energy == Energy.GOOD && fog == Fog.CLEAR && canAddReps
+        val offerMore = !usual.protectEnergy && energy == Energy.GOOD && fog == Fog.CLEAR && canAddReps
         return AdjustedPlan(plan, changes, offerMore, lighter)
     }
 

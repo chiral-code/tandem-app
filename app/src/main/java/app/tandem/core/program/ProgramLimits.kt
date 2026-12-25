@@ -82,7 +82,7 @@ data class ProgramLimits(
     fun limit(plan: SessionPlan): SessionPlan = plan.copy(
         rounds = minOf(plan.rounds, maxRounds ?: plan.rounds),
         minRestSec = maxOf(plan.minRestSec, minRestSec ?: 0),
-        maxMinutes = maxSessionMin,
+        maxMinutes = listOfNotNull(plan.maxMinutes, maxSessionMin).minOrNull(),
         heartCeiling = HeartGate.ceiling(plan.heartCeiling, heartCeiling),
         restLongerOnPurpose = plan.restLongerOnPurpose || minRestSec != null,
         repsChallenge = plan.repsChallenge && repsChallenge,

@@ -93,7 +93,7 @@ internal fun CueContent(
 
     val top: @Composable () -> Unit = {
         TopLine(
-            "Round ${ui.state.round} of ${ui.plan.rounds} \u00b7 Cue ${ui.state.cueIndex} of ${ui.plan.cuesPerRound}",
+            "${ui.plan.roundWords(ui.state.round)} \u00b7 Cue ${ui.state.cueIndex} of ${ui.plan.cuesPerRound}",
             onSkip = onSkip,
             skipEnabled = !paused,
         )

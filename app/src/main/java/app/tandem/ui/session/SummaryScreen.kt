@@ -112,7 +112,8 @@ fun SummaryScreen(
                 plan.game, plan.repsChallenge, state.results, rating,
                 played + plan.game + app.tandem.core.game.Game.entries.filterNot(limits::allows),
                 ratingBefore = before.lastOrNull { it.game == plan.game.name }?.rating,
-                hardDay = plan.gentleness > 0,
+                // Protecting energy never offers more, only gentler.
+                hardDay = plan.gentleness > 0 || plan.protectEnergy,
                 stepUp = if (own) GentleSteps.suggest(settings, up = true, beatSessions = beats)?.takeIf { limits.allowed(it, settings) == it } else null,
                 stepDown = if (own) GentleSteps.suggest(settings, up = false) else null,
             )
@@ -141,7 +142,12 @@ fun SummaryScreen(
                 // "2 of 5 rounds" would read as unfinished when the picked time or cues were done.
                 val picked = plan.goal?.takeIf { state.goalMet }
                 Text(
-                    if (picked != null) "You picked ${picked.words}" else "${state.fullRounds} of ${plan.rounds} rounds",
+                    when {
+                        plan.protectEnergy && vm.endedByCap -> "That's your ${app.tandem.core.checkin.ProtectEnergy.minuteWords(plan.maxMinutes ?: settings.protectMinutes)}"
+                        plan.protectEnergy -> if (state.fullRounds == 1) "1 round" else "${state.fullRounds} rounds"
+                        picked != null -> "You picked ${picked.words}"
+                        else -> "${state.fullRounds} of ${plan.rounds} rounds"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -149,7 +155,7 @@ fun SummaryScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (vm.endedByCap) SetByProgram("That's the time in your program for one session.")
+                if (vm.endedByCap && !plan.protectEnergy) SetByProgram("That's the time in your program for one session.")
             }
         }
         val feel: @Composable () -> Unit = {

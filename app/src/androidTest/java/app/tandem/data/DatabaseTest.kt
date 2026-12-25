@@ -93,6 +93,34 @@ class DatabaseTest {
         assertTrue(store.moves.first().isEmpty())
     }
     @Test
+    fun answersFromBeforeLaterDaysWereAskedAreKept() = runBlocking<Unit> {
+        // The table as version 10 had it, with one answer, in a real encrypted file.
+        val secret = ByteArray(32) { 7 }
+        context.deleteDatabase(TandemDatabase.NAME + "-old")
+        fun open() = Room.databaseBuilder(context, TandemDatabase::class.java, TandemDatabase.NAME + "-old")
+            .openHelperFactory(SupportOpenHelperFactory(TandemDatabase.rawKey(secret))).build()
+        open().apply {
+            openHelper.writableDatabase.run {
+                execSQL("DROP TABLE next_day_check")
+                execSQL("CREATE TABLE next_day_check (profileId INTEGER NOT NULL, sessionDate TEXT NOT NULL, answer TEXT, savedAt INTEGER NOT NULL, PRIMARY KEY(profileId, sessionDate))")
+                execSQL("INSERT INTO next_day_check VALUES (1, '2026-12-20', 'WORSE', 5)")
+                execSQL("UPDATE room_master_table SET identity_hash = 'eb1d40de627fd4288bb46b230b7829ac'")
+                execSQL("PRAGMA user_version = 10")
+            }
+            close()
+        }
+        val now = open()
+        try {
+            assertEquals(app.tandem.data.db.NextDayEntity(1, "2026-12-20", "WORSE", 5, dayAfter = 1), now.nextDay().observe(1).first().single())
+            now.nextDay().put(app.tandem.data.db.NextDayEntity(1, "2026-12-20", "FINE", 6, dayAfter = 2))
+            assertEquals(2, now.nextDay().observe(1).first().size)
+        } finally {
+            now.close()
+            context.deleteDatabase(TandemDatabase.NAME + "-old")
+        }
+    }
+
+    @Test
     fun oneCheckInPerDay() = runBlocking<Unit> {
         db.log().upsertCheckIn(LogMapping.checkInRow(CheckIn("2026-12-21", Energy.LOW, null, savedAtMillis = 1), me))
         db.log().upsertCheckIn(LogMapping.checkInRow(CheckIn("2026-12-21", Energy.GOOD, Fog.CLEAR, savedAtMillis = 2), me))

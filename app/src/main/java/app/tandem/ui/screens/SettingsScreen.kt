@@ -77,6 +77,7 @@ private enum class SettingsRow(val title: String, val group: String) {
     COMPANION("Companion", "Look, sound and sessions"),
     SOUND("Sound", "Look, sound and sessions"),
     SESSIONS("Games and sessions", "Look, sound and sessions"),
+    PROTECT("Protect my energy", "Look, sound and sessions"),
     HEART("Heart rate", "Look, sound and sessions"),
     ABOUT("About you", "You and your data"),
     PROGRAM("Programs and clinicians", "You and your data"),
@@ -98,6 +99,8 @@ fun SettingsScreen(
     program: Program? = null,
     onUseProgram: (app.tandem.core.program.ProgramLimits) -> Unit = {},
     onClinic: () -> Unit = {},
+    /** Whether adding a minute is reasonable yet, in words. */
+    protectNote: String? = null,
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -124,6 +127,7 @@ fun SettingsScreen(
                             SettingsRow.COMPANION -> CompanionPanel(settings, onChange)
                             SettingsRow.SOUND -> SoundPanel(settings, onChange)
                             SettingsRow.SESSIONS -> SessionsPanel(settings, onChange)
+                            SettingsRow.PROTECT -> app.tandem.ui.components.ProtectEnergyContent(settings, protectNote, onChange)
                             SettingsRow.HEART -> HeartPanel(settings, onChange)
                             SettingsRow.ABOUT -> AboutPanel(settings, onChange)
                             SettingsRow.PROGRAM -> ProgramPanel(program, moves, onUseProgram, onClinic)
@@ -164,6 +168,7 @@ private fun settingsSummary(row: SettingsRow, s: Settings, program: Program?): S
         else -> "Off"
     }
     SettingsRow.SESSIONS -> "What cues show, pace and brightness"
+    SettingsRow.PROTECT -> if (s.protectEnergy) "On \u00b7 ${app.tandem.core.checkin.ProtectEnergy.minuteWords(s.protectMinutes)} a session" else "Off"
     SettingsRow.ABOUT -> s.name.trim().ifEmpty { "Name and pronouns, both optional" }
     SettingsRow.PRIVACY -> "Everything stays on this phone"
 }

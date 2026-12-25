@@ -32,6 +32,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.tandem.BuildConfig
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.Game
 import app.tandem.ui.debug.CueTourScreen
 import app.tandem.core.game.GameFormatter
@@ -59,6 +60,7 @@ import app.tandem.ui.screens.LogScreen
 import app.tandem.ui.screens.SettingsScreen
 import app.tandem.ui.screens.SetupColorsScreen
 import app.tandem.ui.screens.SetupFontScreen
+import app.tandem.ui.screens.SetupEnergyScreen
 import app.tandem.ui.screens.SetupLevelScreen
 import app.tandem.ui.screens.SetupMoveScreen
 import app.tandem.ui.screens.PrivacyScreen
@@ -77,6 +79,7 @@ private object Routes {
     const val WELCOME = "welcome"
     const val SETUP_FONT = "setup_font"
     const val SETUP_LEVEL = "setup_level"
+    const val SETUP_ENERGY = "setup_energy"
     const val SETUP_MOVE = "setup_move"
     const val SETUP_COLORS = "setup_colors"
     const val PRIVACY = "privacy"
@@ -222,6 +225,13 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
             composable(Routes.SETUP_LEVEL) {
                 SetupLevelScreen(
                     s, moves, app::updateSettings,
+                    onNext = { nav.navigate(Routes.SETUP_ENERGY) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.SETUP_ENERGY) {
+                SetupEnergyScreen(
+                    s, app::updateSettings,
                     onFinish = {
                         // Going through it again from Settings ends back in Settings.
                         val again = s.onboarded && nav.popBackStack(Routes.SETTINGS, inclusive = false)
@@ -257,6 +267,8 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     nextDayDue = nextDayDue,
                     onNextDay = app::answerNextDay,
                     onAcceptSuggestion = { sug -> applySuggestion(app, sug) },
+                    protectMinutes = s.protectMinutes.takeIf { s.protectEnergy },
+                    onSettings = app::updateSettings,
                 )
             }
             composable(Routes.MOVES) {
@@ -274,6 +286,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     plannedPerWeek = limits.sessionsPerWeek,
                     profileCode = app.reportCode.collectAsStateWithLifecycle().value,
                     moveNames = moves.associate { it.id to it.name },
+                    protecting = s.protectEnergy,
                 )
             }
             composable(Routes.CHECK_UP) {
@@ -295,6 +308,9 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     program = app.program.collectAsStateWithLifecycle().value,
                     onUseProgram = app::setOwnProgram,
                     onClinic = { nav.navigate(Routes.CLINIC) },
+                    protectNote = ProtectEnergy.moreNote(
+                        log.afterDays, s.protectSince?.let { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() }, java.time.LocalDate.now(),
+                    ),
                     onCueTour = if (BuildConfig.DEBUG) ({ nav.navigate(Routes.CUE_TOUR) }) else null,
                 )
             }
@@ -464,7 +480,7 @@ private fun startSession(
     micGranted: Boolean,
 ) {
     val now = app.settings.value ?: s
-    val plan = (app.sessionPlan ?: app.usualPlan(now)).copy(goal = app.goalForToday())
+    val plan = (app.sessionPlan ?: app.usualPlan(now)).let { it.copy(goal = if (it.protectEnergy) null else app.goalForToday()) }
     session.start(plan, now, moves, micGranted)
 }
 

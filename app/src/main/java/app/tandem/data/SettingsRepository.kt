@@ -65,6 +65,7 @@ object SettingsCodec {
         beatSec = beatSec.coerceIn(Beat.MIN_SEC, Beat.MAX_SEC),
         roundSec = RoundLength.clamp(roundSec),
         heartCeiling = heartCeiling?.coerceIn(ProgramLimits.HEART),
+        protectMinutes = protectMinutes.coerceIn(app.tandem.core.checkin.ProtectEnergy.MINUTES),
         sessionBrightness = app.tandem.core.session.BrightnessCap.clamp(sessionBrightness),
         gameOptions = gameOptions.copy(
             pairs = gameOptions.pairs.coerceIn(Slots.MIN_PAIRS, Slots.MAX_PAIRS),

@@ -1,5 +1,6 @@
 package app.tandem.data
 
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
@@ -19,6 +20,11 @@ import app.tandem.core.session.CuesMove
 import app.tandem.core.session.Pace
 import app.tandem.core.session.RoundLength
 import kotlinx.serialization.Serializable
+
+/** What "Protect my energy" changed when it went on, so turning it off can put it back. */
+@Serializable
+data class BeforeProtect(val paceSec: Int, val beatSec: Int, val position: Position, val repsChallenge: Boolean)
+
 enum class ThemeChoice(val title: String) { LIGHT("Light"), DARK("Dark"), CUSTOM("Custom") }
 
 enum class FontChoice(val title: String) {
@@ -130,6 +136,12 @@ data class Settings(
     val cueAsCard: Boolean = false,
     /** Rest down to this heart rate, when a sensor is connected. Null is off, and there is never a suggested number. */
     val heartCeiling: Int? = null,
+    /** "Protect my energy": very short sessions, and never an offer of more. Only ever someone's own choice. */
+    val protectEnergy: Boolean = false,
+    val protectMinutes: Int = ProtectEnergy.START_MINUTES,
+    /** The day it went on, as text. */
+    val protectSince: String? = null,
+    val beforeProtect: BeforeProtect? = null,
 ) {
     /** The pairs in play. A game that can't have as many as were picked uses its most, and the pick is kept. */
     val pairs: Int get() = gameOptions.pairsFor(game, cueLook)
@@ -149,7 +161,32 @@ data class Settings(
         },
         recall = asksRecall(game),
         heartCeiling = heartCeiling,
-    ).sized()
+    ).sized().let { if (protectEnergy) ProtectEnergy.plan(it, protectMinutes) else it }
+
+    /**
+     * Turns "Protect my energy" on or off. On starts someone seated, slower and without the reps
+     * challenge, all of which can still be changed. Off puts back whatever they haven't changed since.
+     */
+    fun withProtect(on: Boolean, today: String): Settings {
+        if (on == protectEnergy) return this
+        if (on) return copy(
+            protectEnergy = true, protectSince = today,
+            beforeProtect = BeforeProtect(paceSec, beatSec, position, repsChallenge),
+            paceSec = maxOf(paceSec, ProtectEnergy.PACE_SEC), beatSec = maxOf(beatSec, ProtectEnergy.BEAT_SEC),
+            position = Position.SEATED, repsChallenge = false,
+        )
+        val b = beforeProtect ?: return copy(protectEnergy = false, protectSince = null)
+        return copy(
+            protectEnergy = false, protectSince = null, beforeProtect = null,
+            paceSec = if (paceSec == maxOf(b.paceSec, ProtectEnergy.PACE_SEC)) b.paceSec else paceSec,
+            beatSec = if (beatSec == maxOf(b.beatSec, ProtectEnergy.BEAT_SEC)) b.beatSec else beatSec,
+            position = if (position == Position.SEATED) b.position else position,
+            repsChallenge = repsChallenge || b.repsChallenge,
+        )
+    }
+
+    /** While protecting, someone who is seated stays seated until they choose otherwise themselves. */
+    private val staysSeated: Boolean get() = protectEnergy && position == Position.SEATED
 
     fun asksRecall(g: Game): Boolean = Recall.alwaysOn(g) || g in recallGames
 
@@ -159,7 +196,7 @@ data class Settings(
     /** Switch level; the position follows that level's seated choice, and jumps become steps if jumping is off. */
     fun withLevel(level: MoveLevel): Settings {
         val o = levelOptions[level] ?: LevelDefaults.forLevel(level)
-        val seatedOnly = MoveFit.position(moveAbilities) == Position.SEATED
+        val seatedOnly = staysSeated || MoveFit.position(moveAbilities) == Position.SEATED
         return copy(
             moveLevel = level,
             position = if (seatedOnly) Position.SEATED else o.position,
@@ -180,7 +217,7 @@ data class Settings(
     fun withAbilities(abilities: Set<MoveAbility>): Settings {
         val keepPicks = slotMoves != MoveFit.startingMoves(moveAbilities) && slotMoves != SlotDefaults.moves
         val moves = if (keepPicks) slotMoves else MoveFit.startingMoves(abilities).map { MoveFilter.forOptions(it, options) }
-        val pos = MoveFit.position(abilities) ?: options.position
+        val pos = if (staysSeated) Position.SEATED else MoveFit.position(abilities) ?: options.position
         return copy(moveAbilities = abilities, slotMoves = moves, position = pos)
     }
 }

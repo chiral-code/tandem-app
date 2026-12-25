@@ -1,5 +1,6 @@
 package app.tandem.data
 
+import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
@@ -57,20 +58,23 @@ data class GameSetup(
 
     val pairs: Int get() = gameOptions.pairs
 
-    /** Puts this setup into [s]. Keys beyond the pairs in play keep the moves they had. */
+    /**
+     * Puts this setup into [s]. Keys beyond the pairs in play keep the moves they had. While someone
+     * is protecting their energy, a game saved earlier never brings back a quicker pace or the reps challenge.
+     */
     fun applyTo(s: Settings): Settings = s.copy(
         game = game,
         gameOptions = gameOptions,
         slotMoves = List(Slots.MAX_PAIRS) { i -> moves.getOrNull(i) ?: s.slotMoves.getOrNull(i) ?: Settings().slotMoves[i] },
         pairHints = pairHints,
         shufflePairs = shufflePairs,
-        repsChallenge = repsChallenge,
+        repsChallenge = repsChallenge && (!s.protectEnergy || s.repsChallenge),
         cueVoice = cueVoice,
-        paceSec = Pace.clamp(paceSec),
+        paceSec = Pace.clamp(if (s.protectEnergy) maxOf(paceSec, minOf(s.paceSec, ProtectEnergy.PACE_SEC)) else paceSec),
         cueLook = cueLook,
         slotReps = List(Slots.MAX_PAIRS) { i -> if (i < pairs) Reps.clamp(reps.getOrElse(i) { 1 }) else s.slotReps.getOrElse(i) { 1 } },
         cuesMove = cuesMove,
-        beatSec = Beat.clamp(beatSec, game),
+        beatSec = Beat.clamp(if (s.protectEnergy) maxOf(beatSec, minOf(s.beatSec, ProtectEnergy.BEAT_SEC)) else beatSec, game),
         roundSec = RoundLength.clamp(roundSec),
         recallGames = if (asks) s.recallGames + game else s.recallGames - game,
     )

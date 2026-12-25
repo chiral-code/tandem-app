@@ -1,5 +1,6 @@
 package app.tandem.core.log
 
+import app.tandem.core.checkin.AfterAnswer
 import app.tandem.core.checkin.Afterward
 import app.tandem.core.checkin.CheckIn
 import app.tandem.core.checkin.Energy
@@ -65,9 +66,12 @@ data class LogData(
     /** Finished check-ups, oldest first. Not part of the old log file's text. */
     @kotlinx.serialization.Transient
     val checkUps: List<CheckUpResult> = emptyList(),
-    /** Next-day answers, by the date of the session they are about. Skipped ones are left out. */
+    /** How each session sat, by its date: the hardest of the answers given in the days after. Skipped ones are left out. */
     @kotlinx.serialization.Transient
     val afterwards: Map<String, Afterward> = emptyMap(),
+    /** Every one of those answers with its day, when the days after were asked about too. */
+    @kotlinx.serialization.Transient
+    val afterDays: List<AfterAnswer> = emptyList(),
 )
 
 /** Plain counts for a month. A record, never a score. */

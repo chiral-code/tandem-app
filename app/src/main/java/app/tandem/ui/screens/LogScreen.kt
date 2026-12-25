@@ -68,6 +68,8 @@ fun LogScreen(
     profileCode: String? = null,
     /** What each move is called, by id. Only for the report. */
     moveNames: Map<String, String> = emptyMap(),
+    /** "Protect my energy" is on, so the days someone felt worse are marked as well. */
+    protecting: Boolean = false,
 ) {
     var parts by rememberSaveable { mutableStateOf(ReportPart.entries.map { it.name }) }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -102,7 +104,7 @@ fun LogScreen(
 
         SectionTitle("$monthName at a glance")
         Note("Each day shows your energy shape. A small diamond marks a foggy day.")
-        MonthCalendar(month, stats.byDay.mapValues { it.value.energy to it.value.fog }, outline, marksFor(month, data))
+        MonthCalendar(month, stats.byDay.mapValues { it.value.energy to it.value.fog }, outline, marksFor(month, data, protecting))
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Energy.entries.reversed().forEach { e ->
@@ -110,7 +112,8 @@ fun LogScreen(
             }
             Legend({ DayGlyph(DayShape.DIAMOND, Palette.Lavender, outline, size = 14.dp) }, "Foggy day")
             Legend({ MarkLetter("E") }, "Session ended early")
-            Legend({ MarkLetter("W") }, "Worse than usual the day after")
+            Legend({ MarkLetter("W") }, if (protecting) "Session you felt worse after" else "Worse than usual the day after")
+            if (protecting) Legend({ MarkLetter("F") }, "Day you felt worse")
         }
         Note("Blank days had no check-in. That's fine.")
 
@@ -125,7 +128,7 @@ fun LogScreen(
         OverTime(data)
         if (onCheckUp != null) {
             val today = data.checkIns.filter { it.date == java.time.LocalDate.now().toString() }.maxByOrNull { it.savedAtMillis }
-            CheckUpCard(data.checkUps, hardDay = (today?.energy?.gentleness ?: 0) + (today?.fog?.gentleness ?: 0) >= 2, onStart = onCheckUp)
+            CheckUpCard(data.checkUps, hardDay = (today?.energy?.gentleness ?: 0) + (today?.fog?.gentleness ?: 0) >= 2, onStart = onCheckUp, protecting = protecting)
         }
         Note("This is a record for you, not a score.")
     }
@@ -220,15 +223,16 @@ private fun CountBar(label: String, count: Int, total: Int, color: Color) {
 private fun MarkLetter(letter: String) =
     Text(letter, style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
 
-/** Quiet marks on a day: a session that ended early, or a "worse than usual" the day after one. */
-data class DayMarks(val endedEarly: Boolean = false, val worseAfter: Boolean = false)
+/** Quiet marks on a day: a session that ended early, one followed by feeling worse, or the day that was. */
+data class DayMarks(val endedEarly: Boolean = false, val worseAfter: Boolean = false, val feltWorse: Boolean = false)
 
-internal fun marksFor(month: YearMonth, data: LogData): Map<Int, DayMarks> {
+internal fun marksFor(month: YearMonth, data: LogData, protecting: Boolean = false): Map<Int, DayMarks> {
     fun days(dates: Collection<String>) = dates.mapNotNull { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() }
         .filter { YearMonth.from(it) == month }.map { it.dayOfMonth }.toSet()
     val early = days(data.sessions.filter { it.stoppedEarly }.map { it.date })
     val worse = days(data.afterwards.filterValues { it == app.tandem.core.checkin.Afterward.WORSE }.keys)
-    return (early + worse).associateWith { DayMarks(it in early, it in worse) }
+    val felt = if (!protecting) emptySet() else days(data.afterDays.filter { it.answer == app.tandem.core.checkin.Afterward.WORSE }.mapNotNull { it.day?.toString() })
+    return (early + worse + felt).associateWith { DayMarks(it in early, it in worse, it in felt) }
 }
 
 /** The month at a glance: each day's energy shape, plus a small diamond on a foggy day. Used on Home too. */
@@ -279,7 +283,8 @@ private fun DayCell(month: YearMonth, day: Int, entry: Pair<Energy?, Fog?>?, out
             if (fog == Fog.FOGGY) append(", foggy")
         }
         if (marks.endedEarly) append(", a session ended early")
-        if (marks.worseAfter) append(", worse than usual the day after")
+        if (marks.worseAfter) append(", worse than usual in the days after")
+        if (marks.feltWorse) append(", a day you felt worse")
     }
     Column(
         Modifier
@@ -297,9 +302,10 @@ private fun DayCell(month: YearMonth, day: Int, entry: Pair<Energy?, Fog?>?, out
             if (fog == Fog.FOGGY) DayGlyph(DayShape.DIAMOND, Palette.Lavender, outline, size = 10.dp)
             if (energy == null && fog != Fog.FOGGY) Spacer(Modifier.size(14.dp))
         }
-        if (marks.endedEarly || marks.worseAfter) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (marks != DayMarks()) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (marks.endedEarly) MarkLetter("E")
             if (marks.worseAfter) MarkLetter("W")
+            if (marks.feltWorse) MarkLetter("F")
         }
     }
 }

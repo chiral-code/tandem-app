@@ -23,7 +23,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         DeviceEntity::class,
         CheckUpEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // profile_settings
@@ -35,6 +35,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         AutoMigration(from = 7, to = 8), // device, and program.locked
         AutoMigration(from = 8, to = 9), // heart-rate columns
         AutoMigration(from = 9, to = 10), // check_up
+        AutoMigration(from = 10, to = 11), // next_day_check.dayAfter
     ],
 )
 abstract class TandemDatabase : RoomDatabase() {

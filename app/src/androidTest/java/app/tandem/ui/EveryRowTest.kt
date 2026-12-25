@@ -18,7 +18,7 @@ class EveryRowTest : UiTestBase() {
 
     private val settingsRows = listOf(
         "How you move best", "Starting level", "Font and text size", "Telling colors apart", "Theme", "Companion", "Sound",
-        "Games and sessions", "Heart rate", "About you", "Programs and clinicians", "Privacy",
+        "Games and sessions", "Protect my energy", "Heart rate", "About you", "Programs and clinicians", "Privacy",
     )
     private val gamesRows = listOf("Your pairs", "How cues come", "Pace", "How you move and count", "Extras")
 
