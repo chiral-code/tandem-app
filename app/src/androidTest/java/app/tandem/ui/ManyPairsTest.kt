@@ -20,7 +20,7 @@ class ManyPairsTest : UiTestBase() {
 
     private fun openPairs(game: Game, pairs: Int) {
         launch { ready(it).copy(askToSaveGames = false, game = game, gameOptions = GameOptions(pairs = pairs)) }
-        tap("Start"); tap("Continue"); tap("Next"); tap("Your pairs")
+        tap("Start"); tap("Skip all"); tap("Next"); tap("Your pairs")
     }
 
     @Test

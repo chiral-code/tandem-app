@@ -39,7 +39,7 @@ import app.tandem.ui.theme.Palette
 import app.tandem.ui.theme.familyFor
 
 @Composable
-fun WelcomeScreen(onSetUp: () -> Unit) {
+fun WelcomeScreen(onSetUp: () -> Unit, onBringBack: () -> Unit = {}) {
     Page(
         title = "Move and remember, at your own pace",
         subtitle = "Short rounds pair a calm cue with a gentle movement. Rest waits until you are ready.",
@@ -51,6 +51,7 @@ fun WelcomeScreen(onSetUp: () -> Unit) {
         Promise(KeyShape.CIRCLE, Palette.Teal, "No flashing, ever", "Cues fade slowly from one to the next")
         Promise(KeyShape.SQUARE, Palette.Periwinkle, "Sound is off to start", "Turn on a soft chime or a spoken word if you want")
         Promise(KeyShape.TRIANGLE, Palette.Lavender, "Your data stays here", "Saved on this phone. No account, nothing sent anywhere")
+        SecondaryButton("I have a saved copy", onBringBack)
         Note("Tandem is practice for moving and thinking together. It is not medical advice: set your limits with your own clinician.")
     }
 }
@@ -76,10 +77,10 @@ fun PrivacyScreen(onContinue: () -> Unit) {
         subtitle = "One page on where your information lives.",
         bottom = { PrimaryButton("Got it", onContinue) },
     ) {
-        Promise(KeyShape.CIRCLE, Palette.Teal, "It stays on this phone", "Check-ins, sessions, saved games, your own moves and your settings are kept here and nowhere else.")
+        Promise(KeyShape.CIRCLE, Palette.Teal, "It stays on this phone", "Check-ins, sessions, saved games, your own moves and your settings are kept here and nowhere else, unless you save a copy.")
         Promise(KeyShape.SQUARE, Palette.Periwinkle, "It is encrypted", "Everything is kept in an encrypted database that only Tandem on this phone can open.")
         Promise(KeyShape.TRIANGLE, Palette.Lavender, "Nothing is sent anywhere", "No account, no internet access, no ads and no analytics.")
-        Promise(KeyShape.CIRCLE, Palette.Sage, "No cloud backup", "Delete the app, or use Delete all my data in Settings, and it is gone for good.")
+        Promise(KeyShape.CIRCLE, Palette.Sage, "No cloud backup", "Delete the app, or use Delete all my data in Settings, and it is gone for good. To keep it, first save a copy in Settings. It is locked with your password and goes only where you put it.")
         Promise(KeyShape.SQUARE, Palette.Peach, "The microphone only if you choose", "Saying \"done\", answering out loud and voice to text all happen on the phone itself. It never listens unless you turn it on or tap a microphone.")
         Promise(KeyShape.CIRCLE, Palette.Butter, "Bluetooth only if you choose", "A heart-rate strap or arm band can connect straight to this phone. Tandem never uses it to work out where you are.")
         Note("You can read this again any time in Settings, under Privacy.")
@@ -93,14 +94,9 @@ fun FontPickerContent(settings: Settings, onChange: ((Settings) -> Settings) -> 
             title = f.title,
             selected = settings.font == f,
             onClick = { onChange { it.copy(font = f) } },
-            leading = null,
-            detail = null,
-        )
-        Text(
-            "Teal circle, march two times",
-            style = TextStyle(fontFamily = familyFor(f), fontSize = MaterialTheme.typography.bodyLarge.fontSize),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
+            // The sample sits inside its own card, in its own font.
+            detail = "Teal circle, march two times",
+            detailStyle = TextStyle(fontFamily = familyFor(f), fontSize = MaterialTheme.typography.bodyLarge.fontSize),
         )
     }
     SectionTitle("Text size")

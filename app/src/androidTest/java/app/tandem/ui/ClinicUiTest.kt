@@ -88,7 +88,7 @@ class ClinicUiTest : UiTestBase() {
         assertTrue(exists("Seated only"))
         tap("Use this program")
         waitFor("Remove this program")
-        tap("Home"); tap("Start"); tap("Continue")
+        tap("Home"); tap("Start"); tap("Skip all")
         // The game that was picked isn't in the program, so an allowed one took its place.
         waitFor("Colors")
         waitFor("Your program has these games.")

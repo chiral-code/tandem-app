@@ -144,7 +144,7 @@ private fun HomeFace(settings: Settings, greet: Boolean, onGreeted: () -> Unit) 
 
 /** One big, still, round Start button: charcoal, with its ring, play shape and word in the highlight color. */
 @Composable
-private fun StartCircle(sub: String, onClick: () -> Unit) {
+internal fun StartCircle(sub: String, onClick: () -> Unit) {
     val highlight = LocalHighlight.current.color
     Box(
         Modifier

@@ -86,6 +86,7 @@ fun DayGlyph(
     outline: Color,
     modifier: Modifier = Modifier,
     size: Dp = 16.dp,
+    strokeWidth: Dp = 1.5.dp,
 ) {
     val kind = when (shape) {
         DayShape.CIRCLE -> GlyphOutline.CIRCLE
@@ -93,5 +94,5 @@ fun DayGlyph(
         DayShape.TRIANGLE -> GlyphOutline.TRIANGLE
         DayShape.DIAMOND -> GlyphOutline.DIAMOND
     }
-    Glyph(kind, fill, outline, modifier.size(size), 1.5.dp)
+    Glyph(kind, fill, outline, modifier.size(size), strokeWidth)
 }

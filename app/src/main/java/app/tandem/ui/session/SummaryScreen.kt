@@ -84,7 +84,7 @@ fun SummaryScreen(
     // Completion cheer: chime and spoken line are separate switches. Both off = text only.
     val speaker = remember { if (settings.affirmation) Speaker(context) else null }
     LaunchedEffect(vm.sessionId) {
-        // Saved right away so nothing is lost; Done saves again with the rating.
+        // Saved right away so nothing is lost; the answer below is added when it's tapped.
         if (vm.cheered) return@LaunchedEffect
         vm.cheered = true
         vm.record(null)?.let(onSave)
@@ -121,12 +121,17 @@ fun SummaryScreen(
         }
     }
     var taken by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    fun save() {
+        vm.record(rating, suggestionText(suggestion).ifEmpty { null }, if (suggestion == Suggestion.None) null else taken ?: false)?.let(onSave)
+    }
+    // Saved as it is tapped, so leaving any other way than Done keeps it too.
+    LaunchedEffect(rating, taken) { if (rating != null) save() }
 
     Page(
         title = if (state.stoppedEarly) "Session ended" else "Session done",
         bottom = {
             PrimaryButton("Done", onClick = {
-                vm.record(rating, suggestionText(suggestion).ifEmpty { null }, if (suggestion == Suggestion.None) null else taken ?: false)?.let(onSave)
+                save()
                 onDone()
             })
         },

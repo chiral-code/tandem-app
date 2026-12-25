@@ -23,13 +23,13 @@ sealed interface SessionGoal {
     }
 
     companion object {
-        val MINUTES = listOf(5, 10, 15).map(::Minutes)
-        val CUES = listOf(5, 10, 15, 20, 25).map(::Cues)
+        val MINUTE_RANGE = 1..30
 
         /** Any number can be picked, up to what a whole usual session holds: 5 rounds of 8. */
         val CUE_RANGE = 1..40
 
-        /** Where plus and minus start from before anything is picked. */
-        const val CUES_START = 10
+        /** The numbers shown first, before anyone changes them. */
+        const val MINUTES_START = 10
+        const val CUES_START = 20
     }
 }

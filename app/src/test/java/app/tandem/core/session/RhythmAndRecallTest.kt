@@ -293,4 +293,14 @@ class GentleStepsTest {
             assertEquals(Suggestion.None, s)
         }
     }
+
+    @Test
+    fun aSessionCountsOnlyOnceStartIsTapped() {
+        fun engine() = SessionEngine(SessionPlan(app.tandem.core.game.Game.COLORED_SHAPES, repsChallenge = false))
+        org.junit.Assert.assertFalse(engine().apply { stop() }.countsAsSession)
+        org.junit.Assert.assertFalse(engine().apply { stop(timeUp = true) }.countsAsSession)
+        // Feeling worse is worth keeping even then, and so is a session with nothing done in it.
+        org.junit.Assert.assertTrue(engine().apply { stop(feltWorse = true) }.countsAsSession)
+        org.junit.Assert.assertTrue(engine().apply { begin(); stop() }.countsAsSession)
+    }
 }

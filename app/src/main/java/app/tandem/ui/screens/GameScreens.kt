@@ -72,12 +72,12 @@ internal fun SpotsEditor(spots: List<String>, onChange: (List<String>) -> Unit) 
                 value = name,
                 onValueChange = { v ->
                     val next = shown.toMutableList()
-                    next[i] = v.take(GameOptions.SPOT_NAME_MAX)
+                    next[i] = app.tandem.core.Letters.first(v, GameOptions.SPOT_NAME_MAX)
                     update(next)
                 },
                 label = { Text("Spot ${i + 1}") },
                 trailingIcon = {
-                    MicButton(name, { v -> update(shown.toMutableList().also { it[i] = v.take(GameOptions.SPOT_NAME_MAX) }) }, "Say the name of spot ${i + 1}", replace = true)
+                    MicButton(name, { v -> update(shown.toMutableList().also { it[i] = app.tandem.core.Letters.first(v, GameOptions.SPOT_NAME_MAX) }) }, "Say the name of spot ${i + 1}", replace = true)
                 },
                 placeholder = { Text("For example, ${examples[i].lowercase()}") },
                 singleLine = true,

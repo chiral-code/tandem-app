@@ -132,20 +132,32 @@ fun Page(
  */
 @Composable
 fun FitText(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, minScale: Float = 0.35f) {
-    val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val maxPx = constraints.maxWidth
-        val fitted = remember(text, style, maxPx) {
-            // Tried in small steps rather than worked out in one go: the phone's largest text sizes
-            // don't grow evenly, and the space between letters has to shrink along with them.
-            fun at(scale: Float) = style.copy(
-                fontSize = style.fontSize * scale,
-                letterSpacing = if (style.letterSpacing.isSp) style.letterSpacing * scale else style.letterSpacing,
-            )
-            fun fits(s: TextStyle) = maxPx == Constraints.Infinity || measurer.measure(text, s, softWrap = false, maxLines = 1).size.width <= maxPx
-            generateSequence(1f) { it - 0.05f }.takeWhile { it > minScale }.map(::at).firstOrNull(::fits) ?: at(minScale)
-        }
-        Text(text, style = fitted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(text, style = fittedStyle(listOf(text), style, constraints.maxWidth, minScale), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Text that wraps between words, and shrinks only when a single word is too wide for its line. */
+@Composable
+fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
+    BoxWithConstraints(modifier) {
+        Text(text, style = fittedStyle(remember(text) { text.split(' ') }, style, constraints.maxWidth), color = color)
+    }
+}
+
+/** [style], shrunk just enough for the widest of [texts] to fit [maxPx], so they can all share one size. */
+@Composable
+fun fittedStyle(texts: List<String>, style: TextStyle, maxPx: Int, minScale: Float = 0.35f): TextStyle {
+    val measurer = rememberTextMeasurer()
+    return remember(measurer, texts, style, maxPx, minScale) {
+        // Tried in small steps rather than worked out in one go: the phone's largest text sizes
+        // don't grow evenly, and the space between letters has to shrink along with them.
+        fun at(scale: Float) = style.copy(
+            fontSize = style.fontSize * scale,
+            letterSpacing = if (style.letterSpacing.isSp) style.letterSpacing * scale else style.letterSpacing,
+        )
+        fun fits(s: TextStyle) = maxPx == Constraints.Infinity || texts.all { measurer.measure(it, s, softWrap = false, maxLines = 1).size.width <= maxPx }
+        generateSequence(1f) { it - 0.05f }.takeWhile { it > minScale }.map(::at).firstOrNull(::fits) ?: at(minScale)
     }
 }
 
@@ -237,6 +249,7 @@ fun ChoiceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    detailStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
 ) {
@@ -265,7 +278,7 @@ fun ChoiceCard(
                     color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant,
                 )
                 if (detail != null) {
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    Text(detail, style = detailStyle, color = scheme.onSurfaceVariant)
                 }
             }
             SelectMark(selected)
@@ -342,15 +355,13 @@ fun SwitchRow(
         color = scheme.surface,
         border = if (card) BorderStroke(1.dp, scheme.outline) else null,
     ) {
-        Row(
-            if (card) Modifier.padding(horizontal = 16.dp, vertical = 12.dp) else Modifier.heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val words: @Composable (Modifier) -> Unit = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
-            Spacer(Modifier.width(8.dp))
+        }
+        val switch: @Composable () -> Unit = {
             // Seen, not read: the switch itself already says On or Off.
             Text(
                 if (checked) "On" else "Off",
@@ -373,6 +384,16 @@ fun SwitchRow(
                     uncheckedTrackColor = scheme.surface,
                 ),
             )
+        }
+        val room = if (card) Modifier.padding(horizontal = 16.dp, vertical = 12.dp) else Modifier.heightIn(min = 52.dp)
+        // Wide words get the whole width, with the switch on its own line under them.
+        if (wideText()) Column(room, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            words(Modifier.fillMaxWidth())
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { switch() }
+        } else Row(room, verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            switch()
         }
     }
 }

@@ -183,7 +183,7 @@ fun FoldRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    WholeWords(title, MaterialTheme.typography.titleMedium)
                     about?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
                     if (!open && summary.isNotEmpty()) {
                         if (about == null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)

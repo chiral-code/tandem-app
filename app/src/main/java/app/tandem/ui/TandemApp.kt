@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import app.tandem.data.GentleSteps
 import app.tandem.data.Settings
 import app.tandem.ui.screens.AdjustedScreen
 import app.tandem.ui.screens.BeforeStartScreen
+import app.tandem.ui.screens.BringBackScreen
+import app.tandem.ui.screens.SaveCopyScreen
 import app.tandem.ui.screens.CheckInScreen
 import app.tandem.ui.screens.ClearPathScreen
 import app.tandem.ui.screens.GameSetupScreen
@@ -56,6 +59,9 @@ import app.tandem.ui.screens.PickGameScreen
 import app.tandem.ui.screens.CreditsScreen
 import app.tandem.ui.screens.HomeScreen
 import app.tandem.ui.screens.LibraryScreen
+import app.tandem.data.GameLink
+import app.tandem.ui.screens.LoadedGameScreen
+import app.tandem.ui.screens.LoadedTitleScreen
 import app.tandem.ui.screens.LogScreen
 import app.tandem.ui.screens.SettingsScreen
 import app.tandem.ui.screens.SetupColorsScreen
@@ -66,7 +72,7 @@ import app.tandem.ui.screens.SetupMoveScreen
 import app.tandem.ui.screens.PrivacyScreen
 import app.tandem.ui.clinic.ClinicScreen
 import app.tandem.ui.clinic.LocalLimits
-import app.tandem.ui.components.FitText
+import app.tandem.ui.components.fittedStyle
 import app.tandem.ui.screens.WelcomeScreen
 import app.tandem.ui.screens.greetingLine
 import app.tandem.ui.session.SessionScreen
@@ -93,14 +99,24 @@ private object Routes {
     const val CUE_TOUR = "cue_tour"
     const val CLINIC = "clinic"
     const val CHECK_UP = "check_up"
+    const val SAVE_COPY = "save_copy"
+    const val BRING_BACK = "bring_back"
     const val GAMES = "games"
     const val GAME_SETUP = "game_setup"
+    const val LOADED_TITLE = "loaded_title"
+    const val LOADED_GAME = "loaded_game"
     const val CLEAR_PATH = "clear_path"
     const val PICK = "pick/{slot}"
     const val CHECK_IN = "check_in"
     const val ADJUSTED = "adjusted"
     const val SESSION = "session"
     const val SUMMARY = "summary"
+
+    /** Screens a loaded game never interrupts. */
+    val NOT_NOW = setOf(
+        WELCOME, SETUP_FONT, SETUP_LEVEL, SETUP_ENERGY, SETUP_MOVE, SETUP_COLORS, PRIVACY, SAVE_COPY, BRING_BACK,
+        CLINIC, CHECK_UP, SESSION, SUMMARY,
+    )
 }
 
 private data class Tab(val route: String, val label: String, val icon: LineIcons.Pair)
@@ -111,6 +127,7 @@ private val tabs = listOf(
     Tab(Routes.LOG, "Log", LineIcons.Log),
     Tab(Routes.SETTINGS, "Settings", LineIcons.Settings),
 )
+private val tabNames = tabs.map { it.label }
 
 @Composable
 fun TandemApp(app: AppViewModel = viewModel(), session: SessionViewModel = viewModel()) {
@@ -188,24 +205,54 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
         app.playSaved(g) { startGame(g.setup.game, s.position, s.countBy) }
     }
 
+    // A game from a QR code or a link. It waits until setup, a session or a check-up is done, so nothing is cut short.
+    var loadedLink by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var loadedWaits by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var playingLoaded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val loaded = androidx.compose.runtime.remember(loadedLink) { loadedLink?.let(GameLink::open) }
+    val linkWaiting by app.linkWaiting.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(linkWaiting) {
+        linkWaiting?.let {
+            loadedLink = it
+            loadedWaits = true
+            app.linkTaken()
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(loadedWaits, loadedLink, current, s.onboarded, s.privacySeen) {
+        when {
+            !loadedWaits || !s.onboarded || !s.privacySeen || current == null || current in Routes.NOT_NOW -> Unit
+            current == Routes.LOADED_TITLE -> loadedWaits = false
+            else -> nav.navigate(Routes.LOADED_TITLE) { popUpTo(Routes.HOME); launchSingleTop = true }
+        }
+    }
+
+    // Home stays blank until a loaded game's title page has taken over, so one page never flickers into another.
+    val openingLink = linkWaiting != null || (loadedWaits && s.onboarded && s.privacySeen) || current == Routes.LOADED_TITLE
+
     AppIconFollowsColor(s, busy = backStack?.destination?.route in setOf(Routes.SESSION, Routes.SUMMARY, Routes.CHECK_UP))
+
+    // Decided once, as the app opens. If it followed the settings, finishing setup or bringing back a
+    // copy would throw away the page someone is on.
+    val start = androidx.compose.runtime.saveable.rememberSaveable {
+        when {
+            !s.onboarded -> Routes.WELCOME
+            !s.privacySeen -> Routes.PRIVACY // set up before the privacy page existed: shown once
+            else -> Routes.HOME
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         // No transitions between screens: nothing slides, fades or moves.
         NavHost(
             navController = nav,
-            startDestination = when {
-                !s.onboarded -> Routes.WELCOME
-                !s.privacySeen -> Routes.PRIVACY // set up before the privacy page existed: shown once
-                else -> Routes.HOME
-            },
+            startDestination = start,
             modifier = Modifier.weight(1f),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
         ) {
-            composable(Routes.WELCOME) { WelcomeScreen(onSetUp = { nav.navigate(Routes.PRIVACY) }) }
+            composable(Routes.WELCOME) { WelcomeScreen(onSetUp = { nav.navigate(Routes.PRIVACY) }, onBringBack = { nav.navigate(Routes.BRING_BACK) }) }
             composable(Routes.PRIVACY) {
                 PrivacyScreen(onContinue = {
                     app.updateSettings { it.copy(privacySeen = true) }
@@ -242,10 +289,11 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                 )
             }
             composable(Routes.HOME) {
-                HomeScreen(
+                if (openingLink) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) else HomeScreen(
                     s,
                     onStart = {
                         askedBeforeStart = false
+                        playingLoaded = false
                         nav.navigate(Routes.BEFORE_START)
                     },
                     greet = app.greetPending.collectAsStateWithLifecycle().value,
@@ -261,7 +309,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     onGoal = app::setTodayGoal,
                     onContinue = {
                         askedBeforeStart = true
-                        nav.navigate(Routes.GAMES)
+                        nav.navigate(if (playingLoaded) Routes.LOADED_GAME else Routes.GAMES)
                     },
                     onBack = { nav.popBackStack() },
                     nextDayDue = nextDayDue,
@@ -308,10 +356,22 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     program = app.program.collectAsStateWithLifecycle().value,
                     onUseProgram = app::setOwnProgram,
                     onClinic = { nav.navigate(Routes.CLINIC) },
+                    onSaveCopy = { nav.navigate(Routes.SAVE_COPY) },
+                    onBringBack = { nav.navigate(Routes.BRING_BACK) },
                     protectNote = ProtectEnergy.moreNote(
                         log.afterDays, s.protectSince?.let { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() }, java.time.LocalDate.now(),
                     ),
                     onCueTour = if (BuildConfig.DEBUG) ({ nav.navigate(Routes.CUE_TOUR) }) else null,
+                )
+            }
+            composable(Routes.SAVE_COPY) { SaveCopyScreen(viewModel(), onBack = { nav.popBackStack() }) }
+            composable(Routes.BRING_BACK) {
+                BringBackScreen(
+                    viewModel(),
+                    onDone = {
+                        app.broughtBack { nav.navigate(if (app.settings.value?.onboarded == true) Routes.HOME else Routes.WELCOME) { popUpTo(0) } }
+                    },
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.CLINIC) {
@@ -355,6 +415,35 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     savedGames = savedGames,
                     onSaveGame = app::saveGame,
                 )
+            }
+            composable(Routes.LOADED_TITLE) {
+                loaded?.let { l ->
+                    LoadedTitleScreen(
+                        l,
+                        onStart = {
+                            l.game?.let { g ->
+                                app.play(g.setup) {
+                                    askedBeforeStart = false
+                                    playingLoaded = true
+                                    nav.navigate(Routes.BEFORE_START)
+                                }
+                            }
+                        },
+                        onLeave = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                    )
+                }
+            }
+            composable(Routes.LOADED_GAME) {
+                loaded?.let { l ->
+                    LoadedGameScreen(
+                        l, s, moveMap, app::updateSettings,
+                        onPickMove = { slot -> nav.navigate("pick/$slot") },
+                        onStart = { startGame(s.game, s.position, s.countBy) },
+                        onBack = { nav.popBackStack() },
+                        savedGames = savedGames,
+                        onSaveGame = app::saveGame,
+                    )
+                }
             }
             composable(Routes.CLEAR_PATH) {
                 ClearPathScreen(
@@ -413,7 +502,8 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
             composable(Routes.SESSION) {
                 if (session.ui.collectAsStateWithLifecycle().value == null) HomeInstead(nav)
                 SessionScreen(session, onFinished = {
-                    nav.navigate(Routes.SUMMARY) { popUpTo(Routes.HOME) }
+                    if (session.countsAsSession) nav.navigate(Routes.SUMMARY) { popUpTo(Routes.HOME) }
+                    else nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
                 })
             }
             composable(Routes.SUMMARY) {
@@ -431,14 +521,18 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                 }
             }
         }
-        if (showTabs) {
+        if (showTabs && !(openingLink && current == Routes.HOME)) {
+          androidx.compose.foundation.layout.BoxWithConstraints {
+            // One size for all four, small enough that the widest keeps clear of the screen's edge.
+            val room = with(androidx.compose.ui.platform.LocalDensity.current) { ((maxWidth - 24.dp) / tabs.size - 12.dp).roundToPx() }
+            val label = fittedStyle(tabNames, MaterialTheme.typography.labelMedium, room)
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 tabs.forEach { t ->
                     NavigationBarItem(
                         selected = current == t.route,
                         onClick = { nav.switchTab(t.route) },
                         icon = { Icon(t.icon.forState(current == t.route), contentDescription = null) },
-                        label = { FitText(t.label) },
+                        label = { Text(t.label, style = label, maxLines = 1, softWrap = false) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onSurface,
                             selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -449,6 +543,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     )
                 }
             }
+          }
         }
     }
 }

@@ -48,7 +48,7 @@ class StartChimeTest : UiTestBase() {
     /** [chime] null leaves the setting as it comes. */
     private fun open(chime: Boolean?, pairs: Boolean = true) {
         launch { s -> ready(s).copy(askToSaveGames = false, pairHints = pairs).let { if (chime == null) it else it.copy(chime = chime) } }
-        tap("Start"); tap("Continue"); tap("Next")
+        tap("Start"); tap("Skip all"); tap("Next")
     }
 
     /** Waits longer than the chime takes to begin. */

@@ -68,6 +68,22 @@ object MoveFilter {
         }
     }
 
+    /** What [allows] lets in, as a sentence. */
+    fun inWords(level: MoveLevel, options: LevelOptions): String {
+        val moves = if (level == MoveLevel.GENTLE) "gentle moves" else "moves up to ${level.title.lowercase()} level,"
+        val kit = when (options.equipment) {
+            Equipment.NONE -> "no equipment"
+            Equipment.HOME -> "some home equipment"
+            Equipment.GYM -> "some home and gym equipment"
+        }
+        val from = when (options.library) {
+            LibraryScope.REHAB_ONLY -> "the Tandem rehab set"
+            LibraryScope.REHAB_PLUS_GENTLE -> "the Tandem rehab set and gentle extras"
+            LibraryScope.UP_TO_LEVEL -> "the whole library"
+        }
+        return "Showing $moves with ${if (options.jumping) "" else "no jumping and "}$kit, from $from."
+    }
+
     fun count(moves: Collection<Move>, level: MoveLevel, options: LevelOptions): Int =
         moves.count { allows(it, level, options) }
 

@@ -57,6 +57,8 @@ data class SessionState(
     val recalls: List<Double> = emptyList(),
     /** Which cues of this round were let go with Skip, by their number. */
     val skipped: Set<Int> = emptySet(),
+    /** Start was tapped. Until then someone has only looked at their pairs. */
+    val begun: Boolean = false,
 )
 
 /**
@@ -88,7 +90,7 @@ class SessionEngine(
     fun begin(): SessionState {
         val s = state
         if (s.phase != Phase.INTRO) return s
-        state = cueState(s, newCue(null, 1), 1)
+        state = cueState(s.copy(begun = true), newCue(null, 1), 1)
         return state
     }
 
@@ -248,6 +250,9 @@ class SessionEngine(
     val roundsCompleted: Int get() = state.fullRounds
 
     val cuesDone: Int get() = state.results.sumOf { it.done }
+
+    /** Looking at the pairs and leaving is not a session. Feeling worse is always worth keeping. */
+    val countsAsSession: Boolean get() = state.begun || state.feltWorse
 
     /** The picked number of cues is done, counting the round in progress. Skipped cues don't count. */
     val cueGoalMet: Boolean

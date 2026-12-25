@@ -268,8 +268,7 @@ class SessionEngineTest {
     fun everyCueGoalFitsAUsualSession() {
         val usual = SessionPlan(Game.COLORED_SHAPES, repsChallenge = false)
         assertEquals("any number up to a whole session", usual.rounds * usual.cuesPerRound, SessionGoal.CUE_RANGE.last)
-        assertEquals(listOf(5, 10, 15, 20, 25), SessionGoal.CUES.map { it.count })
-        assertTrue(SessionGoal.CUES.all { it.count in SessionGoal.CUE_RANGE })
+        assertTrue(SessionGoal.CUES_START in SessionGoal.CUE_RANGE && SessionGoal.MINUTES_START in SessionGoal.MINUTE_RANGE)
         assertEquals("1 cue", SessionGoal.Cues(1).words)
         assertEquals("That's your 13 cues. End here, or keep going if you like.", SessionGoal.Cues(13).note)
     }

@@ -42,45 +42,32 @@ class AppFlowTest : UiTestBase() {
         tap("Start using Tandem")
         waitFor("MOVE & REMEMBER")
         // Home is just the greeting and Start; the check-in comes after Start.
-        assertTrue(!exists("How are you arriving today?"))
+        assertTrue(!exists("How is your energy?"))
         tap("Start")
-        waitFor("How are you arriving today?")
-        assertTrue(exists("How much today?"))
-        // A time or a number of cues: both rows are there.
-        assertTrue(exists("10 min"))
-        assertTrue(exists("20 cues"))
-        // Plus and minus pick the exact number, starting from wherever the quick pick was.
-        tap("15 cues")
-        rule.onNodeWithContentDescription("One cue fewer").performScrollTo()
-        repeat(2) { rule.onNodeWithContentDescription("One cue fewer").performClick(); rule.waitForIdle() }
-        waitFor("13 cues")
-        // Picking a time lets go of the cues.
-        tap("10 min")
-        rule.onNodeWithContentDescription("No number of cues picked").assertExists()
+        waitFor("How is your energy?")
+        assertTrue(exists("1 of 3"))
     }
 
     @Test
     fun saveAGameThenPlayItAgain() {
         launch(::ready)
         tap("Start")
-        tap("Continue")
+        tap("Skip all")
         tap("Next")
         tap("Start the game")
         waitFor("Save this game for next time?")
         rule.onNodeWithText("Colored Shapes, 3 pairs").performTextReplacement("Morning shapes")
         tap("Save")
-        // The answers were skipped on Before we begin, so the session starts without asking again.
+        // The questions were skipped before the games, so the session starts without asking again.
         waitFor("Stop")
         assertTrue(!exists("Quick check-in"))
         tap("Stop")
         waitFor("Stop here?")
         tap("End session")
-        waitFor("How did that feel?")
-        tap("About right")
-        tap("Done")
+        // Start was never tapped, so there is nothing to sum up.
         waitFor("MOVE & REMEMBER")
         tap("Start")
-        tap("Continue")
+        tap("Skip all")
         waitFor("Your saved games")
         assertTrue(exists("Morning shapes"))
         // The same setup again: no question this time.
@@ -94,7 +81,7 @@ class AppFlowTest : UiTestBase() {
     fun repsArePickedPerExerciseAndThePairsScreenNamesNoKeys() {
         launch { ready(it).copy(askToSaveGames = false, game = app.tandem.core.game.Game.COLORS) }
         tap("Start")
-        tap("Continue")
+        tap("Skip all")
         tap("Next")
         tap("Your pairs")
         val more = rule.onNodeWithContentDescription("One rep more, Marching in place")
@@ -121,7 +108,7 @@ class AppFlowTest : UiTestBase() {
     fun gamesArePickedOnOneScreenAndSetUpOnTheNext() {
         launch(::ready)
         tap("Start")
-        tap("Continue")
+        tap("Skip all")
         waitFor("Pick a game")
         // Four folded rows. Each says what it asks of you before it is opened.
         app.tandem.core.game.GameGroup.entries.forEach { g ->
@@ -154,7 +141,7 @@ class AppFlowTest : UiTestBase() {
     fun goingBackAndForthKeepsEveryChoice() {
         launch(::ready)
         tap("Start")
-        tap("Continue")
+        tap("Skip all")
         tap("Remembering")
         tap("One Back")
         tap("Next")
@@ -172,8 +159,9 @@ class AppFlowTest : UiTestBase() {
         waitFor("Picked: One Back")
         assertEquals("the row that was open still is", "Expanded", rowState("Remembering"))
         back()
-        waitFor("Before we begin")
-        tap("Continue")
+        // Straight back to the question it was left on.
+        waitFor("How is your energy?")
+        tap("Skip all")
         waitFor("Picked: One Back")
         tap("Next")
         waitFor("Two cues back")
@@ -207,13 +195,13 @@ class AppFlowTest : UiTestBase() {
         waitFor("MOVE & REMEMBER")
         tap("Log")
         waitFor("My check-ins")
-        waitFor("sessions done")
+        waitFor("session done") // one, so not "sessions"
     }
 
     @Test
     fun paceGoesDownToNoRestAtAll() {
         launch { ready(it).copy(paceSec = 1, askToSaveGames = false) }
-        tap("Start"); tap("Continue"); tap("Next")
+        tap("Start"); tap("Skip all"); tap("Next")
         waitFor("1 second between cues")
         tap("Pace")
         rule.onNodeWithContentDescription("One second less rest").performScrollTo().performClick()

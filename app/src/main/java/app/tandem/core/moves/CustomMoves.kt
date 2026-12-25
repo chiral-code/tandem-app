@@ -1,5 +1,6 @@
 package app.tandem.core.moves
 
+import app.tandem.core.Letters
 /** A move someone wrote themselves. Kept per profile. */
 data class CustomMove(
     val id: Long,
@@ -28,7 +29,7 @@ object CustomMoves {
 
     /** Trimmed, single-spaced and kept short. Null when the name or line is blank. */
     fun clean(c: CustomMove): CustomMove? {
-        fun tidy(s: String, max: Int) = s.trim().replace(Regex("\\s+"), " ").take(max)
+        fun tidy(s: String, max: Int) = Letters.first(s.trim().replace(Regex("\\s+"), " "), max)
         val name = tidy(c.name, NAME_MAX)
         val line = tidy(c.line, LINE_MAX)
         if (name.isBlank() || line.isBlank()) return null

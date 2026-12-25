@@ -64,7 +64,7 @@ class GameCodeTest {
             val back = GameCode.decode(GameCode.encode(g))!!
             assertEquals(g.name, back.name)
             assertTrue(back.setup.matches(g.setup))
-            assertTrue(back.setup.inWords { m -> m }.size >= 4)
+            assertTrue(GameStory.tell(back.setup) { m -> m }.size >= 5)
         }
     }
 
@@ -96,6 +96,57 @@ class GameCodeTest {
         assertEquals(120, g.setup.roundSec)
         assertNull(GameCode.decode(code("{}")))
         assertNull(GameCode.decode(code("""{"setup":{"game":"NO_SUCH_GAME"}}""")))
+    }
+
+    private fun nameOf(id: String) = (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == id }?.name
+
+    @Test
+    fun aGameOpensFromItsQrCodeItsLinkAndThePagesButton() {
+        val r = Random(5)
+        repeat(100) {
+            val g = DesignedGame("Kitchen", any(r)).let { d -> GameCode.decode(GameCode.encode(d))!! }
+            val code = GameCode.encode(g)
+            assertEquals(LoadedGame(g, true), GameLink.open(GameLink.forQr(code)))
+            assertEquals(LoadedGame(g, false), GameLink.open(GameLink.forSharing(code)))
+            val plain = code.replace("-", "")
+            assertEquals(LoadedGame(g, true), GameLink.open("tandem://game/$plain?qr"))
+            assertEquals(LoadedGame(g, false), GameLink.open("tandem://game/$plain"))
+            // A pasted link works where a code does.
+            assertEquals(g, GameCode.decode(GameLink.forSharing(code)))
+            assertEquals(g, GameCode.decode(GameLink.forQr(code)))
+        }
+    }
+
+    @Test
+    fun aBrokenLinkSaysSoAndAnotherSitesLinkIsIgnored() {
+        val code = GameCode.encode(DesignedGame("A", GameSetup.from(Settings())))
+        assertEquals(LoadedGame(null, true), GameLink.open(GameLink.forQr(code.dropLast(3))))
+        assertEquals(LoadedGame(null, true), GameLink.open(GameLink.PAGE + "?qr#"))
+        assertNull(GameLink.open("https://example.com/play.html#$code"))
+        assertNull(GameLink.open("https://chiral-code.github.io.example.com/tandem-app/play.html#$code"))
+        assertNull(GameLink.open(code))
+    }
+
+    @Test
+    fun theStoryReadsAsPlainSentences() {
+        val s = Settings(slotMoves = listOf("march", "squat", "toe_taps"), slotReps = listOf(1, 2, 1), paceSec = 0)
+        val said = GameStory.tell(GameSetup.from(s), moveName = ::nameOf).map { it.text }
+        assertTrue(said.toString(), "Teal circle means ${nameOf("march")}, 1 rep." in said)
+        assertTrue("Blue square means ${nameOf("squat")}, 2 reps." in said)
+        assertTrue("When you finish one, the next comes right away." in said)
+        Game.entries.forEach { game ->
+            val r = Random(game.ordinal)
+            repeat(40) {
+                val lines = GameStory.tell(any(r).copy(game = game), moveName = ::nameOf)
+                lines.forEach { l ->
+                    assertTrue(l.text, l.text.endsWith(".") && l.text.first().let { it.isUpperCase() || it.isDigit() } && ".." !in l.text)
+                    assertTrue(l.text, listOf("must", "should", "wrong", "fail").none { w -> Regex("\\b$w\\b", RegexOption.IGNORE_CASE).containsMatchIn(l.text) })
+                }
+                // Every choice someone may want to change can be reached from its words.
+                val choices = lines.flatMap { it.parts }.mapNotNull { it.choice }.toSet()
+                assertTrue(choices.containsAll(setOf(StoryChoice.EXERCISE, StoryChoice.VOICE, StoryChoice.PACE, StoryChoice.EXTRAS)))
+            }
+        }
     }
 
     @Test
@@ -144,7 +195,7 @@ class GameCodeTest {
         File("build/app-codes.json").writeText(
             buildJsonArray {
                 val r = Random(11)
-                repeat(40) { i -> DesignedGame("App game $i", any(r)).let { g -> add(buildJsonObject { put("code", GameCode.encode(g)); put("name", g.name); put("game", g.setup.game.name); put("words", buildJsonArray { GameCode.decode(GameCode.encode(g))!!.setup.inWords { m -> (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == m }?.name }.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }) }) } }
+                repeat(40) { i -> DesignedGame("App game $i", any(r)).let { g -> add(buildJsonObject { put("code", GameCode.encode(g)); put("name", g.name); put("game", g.setup.game.name); put("words", buildJsonArray { GameStory.tell(GameCode.decode(GameCode.encode(g))!!.setup, moveName = ::nameOf).forEach { add(kotlinx.serialization.json.JsonPrimitive(it.text)) } }) }) } }
             }.toString(),
         )
         if (!samples.exists()) return
@@ -154,11 +205,13 @@ class GameCodeTest {
             val g = GameCode.decode(o.getValue("code").jsonPrimitive.content)
             assertNotNull(o.toString(), g)
             assertEquals(o.getValue("name").jsonPrimitive.content, g!!.name)
-            assertEquals(o.getValue("words").jsonArray.map { it.jsonPrimitive.content }, g.setup.inWords { m -> (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == m }?.name })
-            // The QR picture the page draws holds the same text.
+            assertEquals(o.getValue("words").jsonArray.map { it.jsonPrimitive.content }, GameStory.tell(g.setup, moveName = ::nameOf).map { it.text })
+            // The QR picture the page draws holds the game's link.
             val rows = o.getValue("qr").jsonArray.map { it.jsonPrimitive.content }
             val bits = BitMatrix(rows.size).apply { rows.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c == '1') set(x, y) } } }
-            assertEquals(o.getValue("code").jsonPrimitive.content, Decoder().decode(bits).text)
+            val link = Decoder().decode(bits).text
+            assertEquals(GameLink.forQr(o.getValue("code").jsonPrimitive.content), link)
+            assertEquals(LoadedGame(g, fromQr = true), GameLink.open(link))
         }
     }
 }

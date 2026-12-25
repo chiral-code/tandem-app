@@ -27,7 +27,7 @@ class GameCodeUiTest : UiTestBase() {
     @Test
     fun aGameFromTheWebpageIsReadThenSavedThenPlayedAndSharedAgain() {
         launch { ready(it).copy(askToSaveGames = false) }
-        tap("Start"); tap("Continue")
+        tap("Start"); tap("Skip all")
         tap("Add a game code")
         type(fromThePage.dropLast(4))
         waitFor("Not a whole code yet", substring = true)
@@ -36,9 +36,9 @@ class GameCodeUiTest : UiTestBase() {
         type(fromThePage.lowercase())
         // Its name and every choice, before anything is kept.
         waitFor("Evening sequence")
-        assertTrue(exists("4 cues at a time"))
-        assertTrue(exists("On a beat, every 5 seconds, in rounds of 60 seconds"))
-        assertTrue(exists("3 pairs: Head turn, Shoulder shrug, Trunk lean"))
+        assertTrue(exists("You remember 4 cues at a time."))
+        assertTrue(exists("A new cue comes every 5 seconds, in rounds of 60 seconds."))
+        assertTrue(exists("Teal circle means Head turn."))
         tap("Save this game")
         waitFor("Your saved games")
         // Shared again, as a picture and as text.

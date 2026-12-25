@@ -146,8 +146,15 @@ fun CodeView(limits: ProgramLimits) = CodePicture(
 
 /** A code as a QR picture and as text, to copy, share or read out. */
 @Composable
-fun CodePicture(code: String, what: String, holds: String, whereToPaste: String) {
-    val qr = remember(code) { qrOf(code) }
+fun CodePicture(
+    code: String,
+    what: String,
+    holds: String,
+    whereToPaste: String,
+    /** What the picture holds, when a camera should open Tandem and not just show the code. */
+    link: String? = null,
+) {
+    val qr = remember(code, link) { qrOf(link ?: code) }
     val context = LocalContext.current
     Note(holds)
     if (qr != null) {
@@ -165,7 +172,10 @@ fun CodePicture(code: String, what: String, holds: String, whereToPaste: String)
                 if (qr[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
         }
-        Note("Any phone's camera app can read it. Copy the text it shows, then paste it into Tandem: $whereToPaste.")
+        Note(
+            if (link != null) "Point another Android phone's camera at it, open the link it shows, and tap Open in Tandem. Or paste the code: $whereToPaste."
+            else "Any phone's camera app can read it. Copy the text it shows, then paste it into Tandem: $whereToPaste.",
+        )
     }
     SelectionContainer { Text(code, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)) }
     SecondaryButton("Copy the code", {
@@ -182,6 +192,6 @@ fun CodePicture(code: String, what: String, holds: String, whereToPaste: String)
 private fun qrOf(code: String): BitMatrix? = runCatching {
     QRCodeWriter().encode(
         code, BarcodeFormat.QR_CODE, 0, 0,
-        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 4),
+        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 4, EncodeHintType.QR_COMPACT to true),
     )
 }.getOrNull()

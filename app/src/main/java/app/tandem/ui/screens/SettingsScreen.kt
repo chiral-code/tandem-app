@@ -81,6 +81,7 @@ private enum class SettingsRow(val title: String, val group: String) {
     HEART("Heart rate", "Look, sound and sessions"),
     ABOUT("About you", "You and your data"),
     PROGRAM("Programs and clinicians", "You and your data"),
+    COPY("Save or move your data", "You and your data"),
     PRIVACY("Privacy", "You and your data"),
 }
 
@@ -99,6 +100,8 @@ fun SettingsScreen(
     program: Program? = null,
     onUseProgram: (app.tandem.core.program.ProgramLimits) -> Unit = {},
     onClinic: () -> Unit = {},
+    onSaveCopy: () -> Unit = {},
+    onBringBack: () -> Unit = {},
     /** Whether adding a minute is reasonable yet, in words. */
     protectNote: String? = null,
 ) {
@@ -131,6 +134,7 @@ fun SettingsScreen(
                             SettingsRow.HEART -> HeartPanel(settings, onChange)
                             SettingsRow.ABOUT -> AboutPanel(settings, onChange)
                             SettingsRow.PROGRAM -> ProgramPanel(program, moves, onUseProgram, onClinic)
+                            SettingsRow.COPY -> BackupPanel(onSaveCopy, onBringBack)
                             SettingsRow.PRIVACY -> PrivacyPanel(onPrivacy, onCredits, onCueTour, onDelete = { confirmDelete = true })
                         }
                     }
@@ -144,7 +148,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete all your data?") },
-            text = { Text("This removes your check-ins, sessions and settings from this phone. It can't be undone.") },
+            text = { Text("This removes your check-ins, sessions and settings from this phone. A copy you saved stays where you put it. This can't be undone.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAll() }) { Text("Delete everything") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep my data") } },
         )
@@ -170,6 +174,7 @@ private fun settingsSummary(row: SettingsRow, s: Settings, program: Program?): S
     SettingsRow.SESSIONS -> "What cues show, pace and brightness"
     SettingsRow.PROTECT -> if (s.protectEnergy) "On \u00b7 ${app.tandem.core.checkin.ProtectEnergy.minuteWords(s.protectMinutes)} a session" else "Off"
     SettingsRow.ABOUT -> s.name.trim().ifEmpty { "Name and pronouns, both optional" }
+    SettingsRow.COPY -> "A locked file you keep"
     SettingsRow.PRIVACY -> "Everything stays on this phone"
 }
 
@@ -288,17 +293,17 @@ private fun AboutPanel(settings: Settings, onChange: ((Settings) -> Settings) ->
     var pronouns by rememberSaveable(settings.pronouns) { mutableStateOf(settings.pronouns) }
     OutlinedTextField(
         value = name,
-        onValueChange = { v -> name = v.take(40); onChange { it.copy(name = v.take(40)) } },
+        onValueChange = { v -> name = app.tandem.core.Letters.first(v, 40); onChange { it.copy(name = app.tandem.core.Letters.first(v, 40)) } },
         label = { Text("Name") },
-        trailingIcon = { MicButton(name, { v -> name = v.take(40); onChange { it.copy(name = v.take(40)) } }, "Say your name") },
+        trailingIcon = { MicButton(name, { v -> name = app.tandem.core.Letters.first(v, 40); onChange { it.copy(name = app.tandem.core.Letters.first(v, 40)) } }, "Say your name") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
         value = pronouns,
-        onValueChange = { v -> pronouns = v.take(40); onChange { it.copy(pronouns = v.take(40)) } },
+        onValueChange = { v -> pronouns = app.tandem.core.Letters.first(v, 40); onChange { it.copy(pronouns = app.tandem.core.Letters.first(v, 40)) } },
         label = { Text("Pronouns, in your own words") },
-        trailingIcon = { MicButton(pronouns, { v -> pronouns = v.take(40); onChange { it.copy(pronouns = v.take(40)) } }, "Say your pronouns") },
+        trailingIcon = { MicButton(pronouns, { v -> pronouns = app.tandem.core.Letters.first(v, 40); onChange { it.copy(pronouns = app.tandem.core.Letters.first(v, 40)) } }, "Say your pronouns") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -307,7 +312,7 @@ private fun AboutPanel(settings: Settings, onChange: ((Settings) -> Settings) ->
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrivacyPanel(onPrivacy: () -> Unit, onCredits: () -> Unit, onCueTour: (() -> Unit)?, onDelete: () -> Unit) {
-    Note("No account, no internet access, no analytics. Your log is encrypted on this device and is not backed up.")
+    Note("No account, no internet access, no analytics. Your log is encrypted on this device, and is copied only if you save a copy yourself.")
     SecondaryButton("Read the privacy page", onPrivacy)
     SecondaryButton("Credits and licenses", onCredits)
     // Debug builds only: for screen recordings that go through a flash checker.

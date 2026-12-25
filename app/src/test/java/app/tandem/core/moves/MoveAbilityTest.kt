@@ -108,4 +108,15 @@ class MoveAbilityTest {
         val curl = e.copy(primaryMuscles = listOf("biceps"), equipment = "dumbbell")
         assertEquals(setOf(MoveAbility.STANDING), ExerciseMapper.toMove(curl).suits)
     }
+
+    @Test
+    fun theMovesPageSaysWhatItShowsInOneSentence() {
+        fun words(l: MoveLevel, o: LevelOptions = LevelDefaults.forLevel(l)) = MoveFilter.inWords(l, o)
+        assertEquals("Showing gentle moves with no jumping and no equipment, from the Tandem rehab set and gentle extras.", words(MoveLevel.GENTLE))
+        assertEquals("Showing moves up to expert level, with no equipment, from the whole library.", words(MoveLevel.EXPERT))
+        assertEquals(
+            "Showing moves up to beginner level, with no jumping and some home equipment, from the Tandem rehab set.",
+            words(MoveLevel.BEGINNER, LevelDefaults.forLevel(MoveLevel.BEGINNER).copy(equipment = Equipment.HOME, library = LibraryScope.REHAB_ONLY)),
+        )
+    }
 }

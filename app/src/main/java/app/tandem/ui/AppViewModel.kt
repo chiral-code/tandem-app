@@ -94,6 +94,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A saved copy took the place of what was here, so nothing worked out from the old data is kept. */
+    fun broughtBack(then: () -> Unit) {
+        viewModelScope.launch {
+            _today.value = null
+            sessionPlan = null
+            _todayGoal.value = null
+            // The screen follows the database; wait for it, so nobody lands in setup they already did.
+            kotlinx.coroutines.withTimeoutOrNull(3_000) { inUse.first { it?.settings?.onboarded == true } }
+            then()
+        }
+    }
+
     /** Someone's own program, from a code. Never replaces one set behind the PIN. */
     fun setOwnProgram(limits: ProgramLimits) {
         viewModelScope.launch { clinicRepo.clinic().setOwnProgram(clinicRepo.profileInUse(), limits) }
@@ -137,6 +149,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val greetPending: StateFlow<Boolean> = _greetPending.asStateFlow()
 
     private var speaker: Speaker? = null
+
+    private val _linkWaiting = MutableStateFlow<String?>(null)
+
+    /** A game link that was just opened, until a screen takes it. */
+    val linkWaiting: StateFlow<String?> = _linkWaiting.asStateFlow()
+
+    fun linkOpened(link: String) {
+        if (app.tandem.data.GameLink.open(link) != null) _linkWaiting.value = link
+    }
+
+    fun linkTaken() { _linkWaiting.value = null }
 
     /** Called each time the app comes to the front. */
     fun appOpened() { _greetPending.value = true }
@@ -234,11 +257,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Loads a saved game into the settings, then [then] once the settings show it, so the
      * check-in and session that follow use it. The check-in still fits it to the day.
      */
-    fun playSaved(game: SavedGame, then: () -> Unit) {
+    fun playSaved(game: SavedGame, then: () -> Unit) = play(game.setup, then)
+
+    fun play(setup: GameSetup, then: () -> Unit) {
         viewModelScope.launch {
-            settingsRepo.update { game.setup.applyTo(it) }
+            settingsRepo.update { setup.applyTo(it) }
             // Inside a program a saved game may load a little gentler than it was saved.
-            withTimeoutOrNull(2_000) { settings.first { it != null && GameSetup.from(limits.apply(game.setup.applyTo(it))).matches(GameSetup.from(it)) } }
+            withTimeoutOrNull(2_000) { settings.first { it != null && GameSetup.from(limits.apply(setup.applyTo(it))).matches(GameSetup.from(it)) } }
             then()
         }
     }

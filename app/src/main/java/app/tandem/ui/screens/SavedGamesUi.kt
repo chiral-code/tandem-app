@@ -6,7 +6,7 @@ import androidx.compose.runtime.remember
 import app.tandem.core.program.ProgramCode
 import app.tandem.data.DesignedGame
 import app.tandem.data.GameCode
-import app.tandem.data.inWords
+import app.tandem.data.GameStory
 import app.tandem.ui.clinic.CodePicture
 import app.tandem.ui.components.Note
 import app.tandem.ui.components.MicButton
@@ -58,6 +58,7 @@ import app.tandem.core.game.Face
 import app.tandem.core.game.GameFormatter
 import app.tandem.data.GameSetup
 import app.tandem.data.SavedGame
+import app.tandem.core.Letters
 import app.tandem.data.SavedGames
 import app.tandem.ui.components.FaceInk
 import app.tandem.ui.components.KeyFace
@@ -126,8 +127,10 @@ fun SavedGamesSection(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (GameCode.leavesMovesBehind(g.setup)) Note("A move you wrote yourself stays on this phone. A gentle one goes along in its place.")
+                    val code = remember(g) { GameCode.encode(DesignedGame(g.name, g.setup)) }
                     CodePicture(
-                        code = remember(g) { GameCode.encode(DesignedGame(g.name, g.setup)) },
+                        code = code,
+                        link = app.tandem.data.GameLink.forQr(code),
                         what = "game",
                         holds = "The code holds this game's name and setup, and nothing about you.",
                         whereToPaste = "Games, Add a game code",
@@ -148,14 +151,14 @@ fun SavedGamesSection(
                     value = name,
                     onValueChange = { name = SavedGames.clip(it) },
                     label = { Text("Name") },
-                    supportingText = { NameRoom(name) },
+                    supportingText = { NameRoom(name, ifBlank = "It needs a name. Cancel keeps the old one.") },
                     trailingIcon = { MicButton(name, { name = SavedGames.clip(it) }, "Say a new name", replace = true) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
-            confirmButton = { TextButton(onClick = { renaming = null; onRename(g.id, name) }) { Text("Save name") } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { renaming = null; onRename(g.id, name) }) { Text("Save name") } },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
@@ -173,8 +176,15 @@ fun SavedGamesSection(
 
 /** How long a name can be, said before anyone runs into it. */
 @Composable
-private fun NameRoom(name: String) {
-    Text(if (name.length >= SavedGames.NAME_MAX) "That's the longest a name can be." else "${name.length} of ${SavedGames.NAME_MAX} letters")
+private fun NameRoom(name: String, ifBlank: String) {
+    val letters = Letters.count(name)
+    Text(
+        when {
+            name.isBlank() -> ifBlank
+            letters >= SavedGames.NAME_MAX -> "That's the longest a name can be."
+            else -> "$letters of ${SavedGames.NAME_MAX} letters"
+        },
+    )
 }
 
 @Composable
@@ -262,30 +272,35 @@ private fun EditCard(g: SavedGame, colorBlind: Boolean, onRename: () -> Unit, on
 
 /** A game someone designed, on the webpage or another phone: paste its code, read what it is, then decide. */
 @Composable
-fun AddGameCode(moveName: (String) -> String?, onSave: (DesignedGame) -> Unit) {
+fun AddGameCode(moveName: (String) -> String?, saved: List<SavedGame>, onSave: (DesignedGame) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     LinkButton("Add a game code") { text = ""; open = true }
     if (!open) return
     val game = remember(text) { GameCode.decode(text) }
+    val already = remember(game, saved) { game?.let { g -> saved.firstOrNull { it.setup.matches(g.setup) } } }
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(game?.name ?: "Add a game code") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (game == null) {
-                    Note("For a game designed on the Tandem webpage or shared from another phone. Paste the code, or type it. Spaces, dashes and small letters are all fine.")
+                    Note("For a game designed on the Tandem webpage or shared from another phone. Paste its link or code, or type the code. Spaces, dashes and small letters are all fine.")
                     OutlinedTextField(text, { text = it.take(4_000) }, label = { Text("Game code") }, maxLines = 5, modifier = Modifier.fillMaxWidth())
                     if (ProgramCode.decode(text) != null) Note("That's a program code. Add it in Settings, under Programs and clinicians.")
                     else if (text.isNotBlank()) Note("Not a whole code yet. It starts with TANDEMG1. If it looks finished, check it for a missing or changed letter.")
                 } else {
-                    game.setup.inWords(moveName).forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                    Note("It goes with your saved games. A foggy or low-energy day, or your program, may still make it gentler.")
+                    GameStory.tell(game.setup, moveName = moveName).forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+                    if (already != null) Text(
+                        "You already have this game. It's in your saved games as \u201c${already.name}\u201d.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    ) else Note("It goes with your saved games. A foggy or low-energy day, or your program, may still make it gentler.")
                 }
             }
         },
-        confirmButton = { if (game != null) TextButton(onClick = { open = false; onSave(game) }) { Text("Save this game") } },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Not now") } },
+        confirmButton = { if (game != null && already == null) TextButton(onClick = { open = false; onSave(game) }) { Text("Save this game") } },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(if (already != null) "Close" else "Not now") } },
     )
 }
 
@@ -304,7 +319,7 @@ fun SaveGamePrompt(defaultName: String, onSave: (String) -> Unit, onNotNow: () -
             value = name,
             onValueChange = { name = SavedGames.clip(it) },
             label = { Text("Name") },
-            supportingText = { NameRoom(name) },
+            supportingText = { NameRoom(name, ifBlank = "Left blank, it will be called \u201c$defaultName\u201d.") },
             trailingIcon = { MicButton(name, { name = SavedGames.clip(it) }, "Say a name", replace = true) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

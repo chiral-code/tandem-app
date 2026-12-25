@@ -1,7 +1,9 @@
 package app.tandem.ui
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -36,13 +38,17 @@ abstract class UiTestBase {
     protected val context: Context = ApplicationProvider.getApplicationContext()
     private var scenario: ActivityScenario<MainActivity>? = null
 
-    protected fun launch(setup: (Settings) -> Settings = { it }) {
+    protected fun launch(setup: (Settings) -> Settings = { it }) = launchFrom(null, setup)
+
+    /** [link] opens the app the way a camera or browser does, instead of from its icon. */
+    protected fun launchFrom(link: String?, setup: (Settings) -> Settings) {
         runBlocking {
             StorageProvider.wipe(context)
             val s = StorageProvider.get(context)
             SettingsRepository.write(s.db, s.profileId, setup)
         }
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = if (link == null) ActivityScenario.launch(MainActivity::class.java)
+        else ActivityScenario.launch(Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java))
         rule.waitForIdle()
     }
 
@@ -114,8 +120,7 @@ abstract class UiTestBase {
     /** From Home to the first cue of the game in settings: no save prompt, no check-in answers. */
     protected fun startGameFromHome() {
         tap("Start")
-        waitFor("Before we begin")
-        tap("Continue")
+        tap("Skip all")
         tap("Next")
         tap("Start the game")
         waitFor("Stop")

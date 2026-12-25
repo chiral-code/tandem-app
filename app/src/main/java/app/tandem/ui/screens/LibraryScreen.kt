@@ -140,12 +140,8 @@ fun LibraryScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 if (pickFor != null && LocalLimits.current.moves != null) SetByProgram("Your program has these exercises.")
-                Note(
-                    "Filtered to ${level.title}" +
-                        (if (!options.jumping) ", no jumping" else "") +
-                        ", ${kit.title.replaceFirstChar { it.lowercase() }}" +
-                        ", ${options.library.title.replaceFirstChar { it.lowercase() }}. Every move has a seated option.",
-                )
+                // A program's own list isn't filtered, so there is nothing more to say about it.
+                Note((if (listed) "" else MoveFilter.inWords(level, options.copy(equipment = kit)) + " ") + "Every move has a seated option.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MoveLevel.entries.forEach { l ->
                         FilterChip(
@@ -161,7 +157,7 @@ fun LibraryScreen(
                         selected = seated,
                         onClick = { seated = !seated },
                         label = { Text("Show seated versions") },
-                        leadingIcon = { Icon(Icons.Outlined.Chair, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(if (seated) Icons.Outlined.Check else Icons.Outlined.Chair, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                     if (canMatch) {
                         FilterChip(
@@ -313,8 +309,8 @@ private fun AddMoveDialog(onAdd: (CustomMove) -> Unit, onDismiss: () -> Unit) {
         title = { Text("Add a move of your own") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it.take(CustomMoves.NAME_MAX) }, label = { Text("Name") }, singleLine = true, trailingIcon = { MicButton(name, { name = it.take(CustomMoves.NAME_MAX) }, "Say the name") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(line, { line = it.take(CustomMoves.LINE_MAX) }, label = { Text("How to do it, in one line") }, trailingIcon = { MicButton(line, { line = it.take(CustomMoves.LINE_MAX) }, "Say how to do it") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = app.tandem.core.Letters.first(it, CustomMoves.NAME_MAX) }, label = { Text("Name") }, singleLine = true, trailingIcon = { MicButton(name, { name = app.tandem.core.Letters.first(it, CustomMoves.NAME_MAX) }, "Say the name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(line, { line = app.tandem.core.Letters.first(it, CustomMoves.LINE_MAX) }, label = { Text("How to do it, in one line") }, trailingIcon = { MicButton(line, { line = app.tandem.core.Letters.first(it, CustomMoves.LINE_MAX) }, "Say how to do it") }, modifier = Modifier.fillMaxWidth())
                 Text("Done", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(false to "Standing", true to "Seated").forEach { (v, label) ->
@@ -332,10 +328,10 @@ private fun AddMoveDialog(onAdd: (CustomMove) -> Unit, onDismiss: () -> Unit) {
                     }
                 }
                 OutlinedTextField(
-                    seatedLine, { seatedLine = it.take(CustomMoves.LINE_MAX) },
+                    seatedLine, { seatedLine = app.tandem.core.Letters.first(it, CustomMoves.LINE_MAX) },
                     label = { Text("Seated way (optional)") },
                     placeholder = { Text(CustomMoves.defaultSeatedLine(seatedMove)) },
-                    trailingIcon = { MicButton(seatedLine, { seatedLine = it.take(CustomMoves.LINE_MAX) }, "Say the seated way") },
+                    trailingIcon = { MicButton(seatedLine, { seatedLine = app.tandem.core.Letters.first(it, CustomMoves.LINE_MAX) }, "Say the seated way") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Note("Every move has a seated way. Left blank, it reads: ${CustomMoves.defaultSeatedLine(seatedMove)}")

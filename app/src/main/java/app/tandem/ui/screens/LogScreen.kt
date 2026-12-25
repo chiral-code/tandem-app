@@ -33,6 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,12 +96,12 @@ fun LogScreen(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Count("${stats.checkInDays}", "check-ins", Modifier.weight(1f))
-            Count("${stats.lowEnergyDays}", "low-energy days", Modifier.weight(1f))
+            Count(stats.checkInDays, "check-in", "check-ins", Modifier.weight(1f))
+            Count(stats.lowEnergyDays, "low-energy day", "low-energy days", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Count("${stats.foggyDays}", "foggy days", Modifier.weight(1f))
-            Count("${stats.sessionsDone}", "sessions done", Modifier.weight(1f))
+            Count(stats.foggyDays, "foggy day", "foggy days", Modifier.weight(1f))
+            Count(stats.sessionsDone, "session done", "sessions done", Modifier.weight(1f))
         }
 
         SectionTitle("$monthName at a glance")
@@ -138,8 +140,9 @@ fun LogScreen(
             onDismissRequest = { askShare = false },
             title = { Text("Share with my care team") },
             text = {
+              androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.foundation.layout.Column(
-                    Modifier.verticalScroll(rememberScrollState()),
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
@@ -158,6 +161,13 @@ fun LogScreen(
                         Note("To show change, the PDF may also include up to ${app.tandem.core.progress.TwoThings.SHOWN - 1} check-ups from before these dates.")
                     }
                 }
+                // Outside the scrolling part, so the reason is always beside the button it explains.
+                if (parts.isEmpty()) Text(
+                    "Tick at least one thing to make a PDF.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+              }
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(enabled = parts.isNotEmpty(), onClick = {
@@ -175,10 +185,10 @@ fun LogScreen(
 }
 
 @Composable
-private fun Count(value: String, label: String, modifier: Modifier) {
+private fun Count(value: Int, one: String, many: String, modifier: Modifier) {
     SoftCard(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineMedium)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$value", style = MaterialTheme.typography.headlineMedium)
+        Text(if (value == 1) one else many, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

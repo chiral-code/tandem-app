@@ -640,8 +640,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    /** False when someone left before tapping Start: there is nothing to sum up or save. */
+    val countsAsSession: Boolean get() = engine?.countsAsSession == true
+
+    /** What goes in the Log, or null when there was no session. It may be asked for more than once. */
     fun record(rating: app.tandem.core.session.Rating?, suggestion: String? = null, taken: Boolean? = null): SessionRecord? {
-        val e = engine ?: return null
+        val e = engine?.takeIf { it.countsAsSession } ?: return null
+        // Fixed the first time, so time spent on the last screen never counts as session time.
+        if (endedAt == 0L) endedAt = SystemClock.elapsedRealtime()
         return SessionRecord(
             date = LocalDate.now().toString(),
             roundsDone = e.roundsCompleted,
@@ -655,7 +661,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             savedAtMillis = sessionId,
             // The reps go in with the name, so the care-team record says how much was asked for.
             moves = moveNames.mapIndexed { i, n -> shownMoves[i].reps.let { r -> if (r > 1) "$n (${Reps.words(r)})" else n } }.distinct(),
-            minutes = (((if (endedAt > startedAt) endedAt else SystemClock.elapsedRealtime()) - startedAt + 30_000L) / 60_000L).toInt().coerceAtLeast(1),
+            minutes = ((endedAt - startedAt + 30_000L) / 60_000L).toInt().coerceAtLeast(1),
             minutesPicked = if (e.plan.protectEnergy) e.plan.maxMinutes else (e.plan.goal as? SessionGoal.Minutes)?.count,
             rounds = roundHeartDone().let { e.state.results.mapIndexed { i, it -> app.tandem.core.log.RoundLine(it.done, it.skipped, recall = it.recall, recallLength = it.recallLength, peakHeart = peaks.getOrNull(i)) } },
             heartCeiling = e.plan.heartCeiling.takeIf { peaks.any { p -> p != null } },

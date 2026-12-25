@@ -50,6 +50,7 @@ abstract class TandemDatabase : RoomDatabase() {
     abstract fun checkUps(): CheckUpDao
     abstract fun programs(): ProgramDao
     abstract fun erase(): EraseDao
+    abstract fun backup(): BackupDao
 
     companion object {
         const val NAME = "tandem.db"

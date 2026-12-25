@@ -37,7 +37,25 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <!-- A game from a QR code or a link. Tandem reads the link itself and never goes online. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="chiral-code.github.io" />
+                <data android:path="/tandem-app/play.html" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tandem" />
+                <data android:host="game" />
+            </intent-filter>
+        </activity>
 
         <!-- One home screen icon per color. Exactly one is on at a time; see AppIcon.kt. -->
         <activity-alias

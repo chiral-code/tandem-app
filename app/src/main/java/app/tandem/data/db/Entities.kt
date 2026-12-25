@@ -4,11 +4,13 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /*
  * The private database. Every row a person makes carries a profileId. The first profile
  * is "me"; a clinician can add more. Enums are stored by name, so
- * a renamed value reads back as "not noted" rather than breaking the app.
+ * a renamed value reads back as "not noted" rather than breaking the app. Rows marked
+ * Serializable go into a saved copy: see app.tandem.data.Backup before changing one.
  */
 
 @Entity(tableName = "profile")
@@ -23,6 +25,7 @@ data class ProfileEntity(
     tableName = "check_in",
     indices = [Index(value = ["profileId", "date", "savedAt"], unique = true)],
 )
+@Serializable
 data class CheckInEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -39,6 +42,7 @@ data class CheckInEntity(
     tableName = "session",
     indices = [Index(value = ["profileId", "savedAt"], unique = true)],
 )
+@Serializable
 data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -66,6 +70,7 @@ data class SessionEntity(
 )
 
 @Entity(tableName = "round", indices = [Index("profileId"), Index("sessionId")])
+@Serializable
 data class RoundEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -86,6 +91,7 @@ data class RoundEntity(
 
 /** Something worth a clinician's attention: a session stopped early, "I feel worse", or a rest gate skipped. */
 @Entity(tableName = "stop_event", indices = [Index("profileId"), Index("sessionId")])
+@Serializable
 data class StopEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -98,6 +104,7 @@ enum class StopKind { STOPPED_EARLY, FELT_WORSE, SKIPPED_GATE }
 
 /** The limits for one profile's sessions. At most one row per profile. */
 @Entity(tableName = "program", indices = [Index("profileId")])
+@Serializable
 data class ProgramEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -133,6 +140,7 @@ data class ProfileSettingsEntity(
 
 /** One starting level's "More options" for a profile. Enums are stored by name; unknown names read as that level's default. */
 @Entity(tableName = "level_options", primaryKeys = ["profileId", "level"])
+@Serializable
 data class LevelOptionsEntity(
     val profileId: Long,
     val level: String,
@@ -144,6 +152,7 @@ data class LevelOptionsEntity(
 
 /** A game someone saved to play again. [setup] is text from [app.tandem.data.GameSetupCodec]. */
 @Entity(tableName = "saved_game", indices = [Index("profileId")])
+@Serializable
 data class SavedGameEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
     val profileId: Long,
@@ -155,6 +164,7 @@ data class SavedGameEntity(
 
 /** A move someone wrote themselves. [effort] is stored by name. */
 @Entity(tableName = "custom_move", indices = [Index("profileId")])
+@Serializable
 data class CustomMoveEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
     val profileId: Long,
@@ -168,6 +178,7 @@ data class CustomMoveEntity(
 
 /** One finished check-up: moving and remembering, alone and then together. */
 @Entity(tableName = "check_up", indices = [Index("profileId")])
+@Serializable
 data class CheckUpEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
@@ -182,6 +193,7 @@ data class CheckUpEntity(
 
 /** How someone felt some days after a session day: usually the next day only. A null [answer] means it was skipped. */
 @Entity(tableName = "next_day_check", primaryKeys = ["profileId", "sessionDate", "dayAfter"])
+@Serializable
 data class NextDayEntity(
     val profileId: Long,
     val sessionDate: String,

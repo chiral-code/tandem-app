@@ -62,7 +62,7 @@ class RhythmAndRecallUiTest : UiTestBase() {
     @Test
     fun countAndRecallAsksForTheListAndNeverShowsAScore() {
         launch { ready(it).copy(askToSaveGames = false, game = Game.COUNT_RECALL, paceSec = 2) }
-        tap("Start"); tap("Continue"); tap("Next"); tap("Start the game")
+        tap("Start"); tap("Skip all"); tap("Next"); tap("Start the game")
         waitFor("Here is your move")
         tap("Start")
         val shown = mutableListOf<String>()
@@ -111,7 +111,7 @@ class RhythmAndRecallUiTest : UiTestBase() {
     @Test
     fun theNewOptionsAreOnTheGamesPage() {
         launch(::ready)
-        tap("Start"); tap("Continue"); tap("Remembering"); tap("Count and Recall"); tap("Next"); tap("Game options")
+        tap("Start"); tap("Skip all"); tap("Remembering"); tap("Count and Recall"); tap("Next"); tap("Game options")
         waitFor("How many at a time")
         tap("Letters")
         tap("Pace")

@@ -124,7 +124,7 @@ fun PickGameScreen(
         if (savedGames.isNotEmpty()) {
             SavedGamesSection(savedGames, settings.colorBlindPalette, onPlaySaved, onRenameSaved, onDeleteSaved)
         }
-        AddGameCode({ moves[it]?.name }, onAddGame)
+        AddGameCode({ moves[it]?.name }, savedGames, onAddGame)
         Column {
             Text(
                 if (savedGames.isEmpty()) "Pick a game" else "Or pick a game",
@@ -161,7 +161,7 @@ fun PickGameScreen(
 private val GROUP_KEYS = GameGroup.entries.map { it.name }
 
 /** The folded rows on the set-up screen, top to bottom. */
-private enum class Fold(val title: String) {
+internal enum class Fold(val title: String) {
     OWN("Game options"),
     PAIRS("Your pairs"),
     LOOK("What cues show"),
@@ -246,18 +246,24 @@ fun GameSetupScreen(
                         else -> null
                     },
                 ) {
-                    when (row) {
-                        Fold.OWN -> GameOptionsPanel(settings, onChange)
-                        Fold.PAIRS -> PairsPanel(settings, moves, onChange, onPickMove)
-                        Fold.LOOK -> LookPanel(settings, onChange)
-                        Fold.VOICE -> VoicePanel(settings, onChange)
-                        Fold.PACE -> PacePanel(settings, onChange)
-                        Fold.MOVING -> MovingPanel(settings, onChange)
-                        Fold.EXTRAS -> ExtrasPanel(settings, onChange)
-                    }
+                    FoldPanel(row, settings, moves, onChange, onPickMove)
                 }
             }
         }
+    }
+}
+
+/** The choices inside one row. A game loaded from a QR code opens the same ones from its sentences. */
+@Composable
+internal fun FoldPanel(row: Fold, settings: Settings, moves: Map<String, Move>, onChange: ((Settings) -> Settings) -> Unit, onPickMove: (Int) -> Unit) {
+    when (row) {
+        Fold.OWN -> GameOptionsPanel(settings, onChange)
+        Fold.PAIRS -> PairsPanel(settings, moves, onChange, onPickMove)
+        Fold.LOOK -> LookPanel(settings, onChange)
+        Fold.VOICE -> VoicePanel(settings, onChange)
+        Fold.PACE -> PacePanel(settings, onChange)
+        Fold.MOVING -> MovingPanel(settings, onChange)
+        Fold.EXTRAS -> ExtrasPanel(settings, onChange)
     }
 }
 

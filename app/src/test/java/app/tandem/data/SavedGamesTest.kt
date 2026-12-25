@@ -178,7 +178,8 @@ class SavedGamesTest {
     fun aLongNameIsNeverCutThroughAnEmoji() {
         val setup = GameSetup.from(Settings())
         val name = "a".repeat(39) + "\uD83D\uDE42 more"
-        assertEquals("a".repeat(39), SavedGames.cleanName(name, setup))
+        assertEquals("an emoji is one letter, so it is the 40th", "a".repeat(39) + "\uD83D\uDE42", SavedGames.cleanName(name, setup))
+        assertEquals("a".repeat(40), SavedGames.cleanName("a".repeat(40) + "\uD83D\uDE42", setup))
         assertEquals("a".repeat(38) + "\uD83D\uDE42", SavedGames.cleanName("a".repeat(38) + "\uD83D\uDE42 more", setup))
         assertEquals(SavedGames.NAME_MAX, SavedGames.cleanName("b".repeat(200), setup).length)
     }

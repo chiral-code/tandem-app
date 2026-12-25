@@ -71,6 +71,31 @@ abstract class EraseDao {
     }
 }
 
+/** One profile's rows as plain lists, for a saved copy. */
+@Dao
+interface BackupDao {
+    @Query("SELECT * FROM check_in WHERE profileId = :id ORDER BY savedAt")
+    suspend fun checkIns(id: Long): List<CheckInEntity>
+
+    @Query("SELECT * FROM session WHERE profileId = :id ORDER BY savedAt")
+    suspend fun sessions(id: Long): List<SessionEntity>
+
+    @Query("SELECT * FROM round WHERE profileId = :id ORDER BY sessionId, number")
+    suspend fun rounds(id: Long): List<RoundEntity>
+
+    @Query("SELECT * FROM stop_event WHERE profileId = :id ORDER BY atMillis, id")
+    suspend fun stops(id: Long): List<StopEventEntity>
+
+    @Query("SELECT * FROM next_day_check WHERE profileId = :id ORDER BY sessionDate, dayAfter")
+    suspend fun nextDays(id: Long): List<NextDayEntity>
+
+    @Query("SELECT * FROM check_up WHERE profileId = :id ORDER BY savedAt")
+    suspend fun checkUps(id: Long): List<CheckUpEntity>
+
+    @Query("SELECT * FROM custom_move WHERE profileId = :id ORDER BY created, id")
+    suspend fun customMoves(id: Long): List<CustomMoveEntity>
+}
+
 /** One saved session with its rounds and stop events, ready to write together. */
 data class SessionRows(
     val session: SessionEntity,

@@ -64,19 +64,52 @@ class ProtectEnergyUiTest : UiTestBase() {
         sessionDaysAgo(2)
         tap("Start")
         waitFor("How have you felt since", substring = true)
-        assertFalse("no longer times or cue counts here", exists("10 min") || exists("20 cues"))
         tap("Worse than usual")
         waitFor("Thanks for telling me. Let's do less for now.")
         tap("Make sessions 1 minute shorter")
-        waitFor("1 minute")
+        tap("Skip this one"); tap("Skip this one")
+        waitFor("How much today?")
+        assertTrue(exists("1") && exists("minute"))
+        assertFalse("always minutes, always set", exists("Cues") || exists("No set amount"))
         assertTrue(exists("You felt worse today.", substring = true))
         assertEquals(1, saved().protectMinutes)
         val rows = runBlocking { StorageProvider.get(context).let { it.db.nextDay().observe(it.profileId).first() } }
         assertEquals(listOf(2 to "WORSE"), rows.map { it.dayAfter to it.answer })
-        back()
+        repeat(3) { back() }
         tap("Log")
         waitFor("Day you felt worse")
         rule.onAllNodesWithContentDescription("a day you felt worse", substring = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+    }
+
+    @Test
+    fun theDayAfterIsAskedOnceAndOnlyOffersSomethingGentler() {
+        launch { ready(it).copy(game = Game.ONE_BACK) }
+        sessionDaysAgo(1)
+        tap("Start")
+        waitFor("How did yesterday's session sit with you?")
+        tap("A bit tired")
+        waitFor("Nothing changes unless you say yes.")
+        tap("Keep it as it is")
+        waitFor("How is your energy?")
+        assertEquals(Game.ONE_BACK, saved().game)
+        back()
+        waitFor("MOVE & REMEMBER")
+        tap("Start")
+        waitFor("How is your energy?")
+        assertFalse(exists("How did yesterday's session sit with you?"))
+    }
+
+    @Test
+    fun skippingAllSkipsTheDayAfterTooAndFineMovesStraightOn() {
+        launch(::ready)
+        sessionDaysAgo(1)
+        tap("Start")
+        waitFor("How did yesterday's session sit with you?")
+        tap("Skip all")
+        waitFor("Pick a game")
+        repeat(2) { back() }
+        tap("Start")
+        waitFor("How is your energy?")
     }
 
     @Test
@@ -112,9 +145,10 @@ class ProtectEnergyUiTest : UiTestBase() {
         sessionDaysAgo(3)
         tap("Start")
         node("How have you felt since", substring = true)
+        repeat(3) { tap("Skip this one") }
         node("Protect my energy is on.", substring = true)
         node("Continue")
-        back()
+        repeat(3) { back() }
         tap("Settings"); tap("Protect my energy")
         node("Tandem can't tell when you've done too much", substring = true)
         rule.onAllNodesWithContentDescription("One minute shorter").fetchSemanticsNodes().let { assertEquals(1, it.size) }

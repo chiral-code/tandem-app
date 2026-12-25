@@ -14,7 +14,7 @@ enum class MoveAbility(val title: String, val detail: String, val isLimit: Boole
     WHEELCHAIR("Wheelchair", "Moves that work in your chair, with the brakes on"),
     LIMITED_ARMS("Limited arm or hand movement", "Moves that need little or no use of your hands", isLimit = true),
     ONE_SIDE("One side stronger than the other", "Moves you can do with your stronger side, or one side at a time", isLimit = true),
-    PICK_MYSELF("I'll pick moves myself", "Show every move; you choose"),
+    PICK_MYSELF("I'll pick moves myself", "Show every move; you choose. This clears the choices above."),
 }
 
 object MoveFit {

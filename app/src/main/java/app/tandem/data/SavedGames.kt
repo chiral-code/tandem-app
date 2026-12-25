@@ -1,5 +1,6 @@
 package app.tandem.data
 
+import app.tandem.core.Letters
 import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
@@ -208,10 +209,7 @@ class SavedGames(private val dao: SavedGameDao, private val profileId: Long, pri
             clip(name.trim().replace(Regex("\\s+"), " ")).trim().ifBlank { setup.defaultName }
 
         /** The first [NAME_MAX] letters, never half of an emoji. */
-        fun clip(name: String): String {
-            if (name.length <= NAME_MAX) return name
-            return name.take(if (name[NAME_MAX - 1].isHighSurrogate()) NAME_MAX - 1 else NAME_MAX)
-        }
+        fun clip(name: String): String = Letters.first(name, NAME_MAX)
     }
 }
 

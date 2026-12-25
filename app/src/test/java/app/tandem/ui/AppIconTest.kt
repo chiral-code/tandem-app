@@ -44,7 +44,8 @@ class AppIconTest {
         }
         // The activity itself is not a launcher entry, or there would be two icons.
         val activity = xml("AndroidManifest.xml").getElementsByTagName("activity").item(0) as Element
-        assertEquals(0, activity.getElementsByTagName("intent-filter").length)
+        val opens = activity.getElementsByTagName("category").let { n -> (0 until n.length).map { (n.item(it) as Element).getAttribute("android:name") } }
+        assertTrue(opens.none { it == "android.intent.category.LAUNCHER" })
     }
 
     @Test
