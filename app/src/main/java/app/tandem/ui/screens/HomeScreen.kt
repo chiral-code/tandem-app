@@ -130,8 +130,7 @@ private fun HomeFace(settings: Settings, greet: Boolean, onGreeted: () -> Unit) 
     var waving by remember { mutableStateOf(false) }
     LaunchedEffect(greet) {
         if (!greet) return@LaunchedEffect
-        val still = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        if (!still) {
+        if (!app.tandem.ui.components.animationsOff(context)) {
             delay(500)
             waving = true
             delay(2_400)

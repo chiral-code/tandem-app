@@ -69,6 +69,7 @@ import app.tandem.data.Settings
 import app.tandem.data.shouldAskToSave
 import app.tandem.ui.components.FaceInk
 import app.tandem.ui.components.FoldRow
+import app.tandem.ui.components.GameExample
 import app.tandem.ui.components.KeyFace
 import app.tandem.ui.components.LookSamples
 import app.tandem.ui.components.Note
@@ -150,7 +151,12 @@ fun PickGameScreen(
                             Pill(g.title, settings.game == g, { onChange { it.copy(game = g) } })
                         }
                     }
-                    if (here) AboutGame(settings.game) else Note("Tap one to see how it's played.")
+                    if (here) {
+                        GameExample(settings.game, settings.position, settings.colorBlindPalette)
+                        AboutGame(settings.game)
+                    } else {
+                        Note("Tap one to see how it's played.")
+                    }
                 }
             }
         }
