@@ -24,6 +24,14 @@ It's for people rebuilding those skills after a brain injury, concussion or stro
   <img src="docs/images/cue.webp" width="230" alt="A cue: one large colored circle with a shape inside, and a Stop button.">
 </p>
 
+## See it in 90 seconds
+
+<p align="center">
+  <a href="https://chiral-code.github.io/tandem-app/#tour"><img src="docs/images/tour.webp" width="700" alt="Watch the 90-second tour of Tandem on the website. It has words on screen and soft music."></a>
+</p>
+
+<p align="center"><a href="https://chiral-code.github.io/tandem-app/#tour"><b>Watch the tour</b></a></p>
+
 ## How it works
 
 <img src="docs/images/cues.svg" width="300" alt="Six cues: a teal circle, blue square, yellow triangle, pink diamond, orange star and purple heart.">
