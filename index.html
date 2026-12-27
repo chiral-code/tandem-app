@@ -75,9 +75,12 @@ nav .name{display:flex;gap:12px;align-items:center;font-weight:700;font-size:20p
 .moves{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:20px 0 0;padding:0;list-style:none}
 .moves button,#grown{background:var(--tile);color:#24282C;border:0;padding:0;font:inherit;cursor:pointer}
 .moves button{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:12px}
-.moves img{position:absolute;left:6%;top:16%;width:88%;height:58.7%;object-fit:contain}
+.moves img{position:absolute;left:8%;top:8%;width:84%;height:84%;object-fit:contain}
 #grown{position:absolute;display:none;border-radius:26px;transform-origin:0 0;box-shadow:0 10px 34px rgb(0 0 0/.35);z-index:1}
-#grown span{position:absolute;inset:78% 4% auto;text-align:center;font-size:16px;font-weight:650;line-height:1.25}
+#grown .one{transition:transform 1.2s ease-in-out,opacity .1s}#grown.two .one{transform:var(--spot);opacity:0;transition:transform 1.2s ease-in-out,opacity .3s 1.4s}
+#grown .pair{left:4%;top:4%;width:92%;height:75%;opacity:0;transition:opacity .4s}#grown.two .pair{opacity:1;transition:opacity .6s .8s}
+@media(prefers-reduced-motion:reduce){#grown.two .one,#grown .one{transition:none}#grown.two .pair{transition:none}}
+#grown span{position:absolute;inset:83% 4% auto;text-align:center;font-size:16px;font-weight:650;line-height:1.25}
 .sit .more{margin-top:20px;color:var(--soft)}
 
 .groups{display:grid;gap:14px;margin-top:36px;align-items:start}
@@ -261,12 +264,38 @@ $('sit').onclick = () => { seated = !seated; $('sit').setAttribute('aria-pressed
 const list = () => { $('pairs').innerHTML = pairs.map(p => `<li>${svg(p)}${how(p)}</li>`).join(''); };
 put(); list(); view();
 
-const gallery = [['march', 'Marching in place'], ['side_steps', 'Side steps'], ['squat', 'Squat'], ['heel_raises', 'Heel raises'], ['toe_taps', 'Toe taps'], ['step_in_out', 'Step forward'], ['arm_reaches', 'Arm reaches'], ['leg_lift_back', 'Leg lift back'], ['arm_circles', 'Arm circles'], ['shoulder_circles', 'Shoulder circles'], ['shoulder_raise', 'Shoulder raise'], ['shoulder_stretch', 'Shoulder stretch'], ['overhead_stretch', 'Overhead stretch'], ['side_stretch', 'Side stretch'], ['chest_stretch', 'Chest stretch'], ['upper_back_stretch', 'Upper back stretch'], ['middle_back_stretch', 'Middle back stretch'], ['triceps_stretch', 'Triceps stretch'], ['wrist_circles', 'Wrist circles'], ['elbow_circles', 'Elbow circles'], ['front_leg_raises', 'Front leg raises'], ['side_leg_raises', 'Side leg raises'], ['knee_circles', 'Knee circles'], ['calf_stretch', 'Calf stretch']];
+// Each move, then its seated and standing pictures: width, height, and the middle and size of the second pose.
+const gallery = [['march','Marching in place',[385,288,290,144,288],[236,288,172,142,285]],
+  ['side_steps','Side steps',[434,288,324,144,288],[247,288,179,144,286]],
+  ['squat','Squat',[401,288,298,149,278],[274,288,190,153,270]],
+  ['heel_raises','Heel raises',[481,288,367,144,287],[202,288,158,144,288]],
+  ['toe_taps','Toe taps',[382,288,288,144,288],[194,288,150,142,285]],
+  ['step_in_out','Step forward',[448,288,338,144,288],[295,288,217,144,288]],
+  ['arm_reaches','Arm reaches',[479,288,365,144,288],[285,287,203,144,287]],
+  ['leg_lift_back','Leg lift back',[461,288,352,144,288],[337,204,240,105,198]],
+  ['arm_circles','Arm circles',[533,287,404,144,287],[533,288,404,144,287]],
+  ['shoulder_circles','Shoulder circles',[317,287,243,144,287],[209,288,162,144,288]],
+  ['shoulder_raise','Shoulder raise',[341,288,262,144,288],[228,289,175,144,289]],
+  ['shoulder_stretch','Shoulder stretch',[382,289,292,144,289],[314,289,241,144,289]],
+  ['overhead_stretch','Overhead stretch',[236,289,180,144,289],[213,289,160,144,289]],
+  ['side_stretch','Side stretch',[270,289,204,151,276],[205,289,151,152,273]],
+  ['chest_stretch','Chest stretch',[459,288,334,144,288],[403,288,289,144,288]],
+  ['upper_back_stretch','Upper back stretch',[437,288,334,146,284],[220,288,160,146,285]],
+  ['middle_back_stretch','Middle back stretch',[315,288,238,144,288],[272,288,211,144,288]],
+  ['triceps_stretch','Triceps stretch',[294,289,228,148,283],[263,289,204,146,285]],
+  ['wrist_circles','Wrist circles',[294,288,226,144,288],[226,288,170,144,288]],
+  ['elbow_circles','Elbow circles',[362,288,270,144,288],[360,288,268,144,288]],
+  ['front_leg_raises','Front leg raises',[413,288,307,144,287],[404,288,308,144,288]],
+  ['side_leg_raises','Side leg raises',[420,288,306,144,288],[321,288,228,144,288]],
+  ['knee_circles','Knee circles',[449,288,340,144,288],[238,288,180,144,288]],
+  ['calf_stretch','Calf stretch',[555,287,423,144,287],[335,288,244,144,287]]];
 // Tiny pictures. One at a time grows slowly, rests, and shrinks back before the next one starts.
-const both = gallery.flatMap(([f, n]) => [[f + '_seated', n + ', seated'], [f, n + ', standing']]);
+const both = gallery.flatMap(([f, n, sit, stand]) => [[f + '_seated', n + ', seated', sit], [f, n + ', standing', stand]]);
 const wall = $('moves'), hold = $('hold'), still = matchMedia('(prefers-reduced-motion:reduce)');
-wall.innerHTML = both.map(([f, n], i) => `<li><button type="button" data-i="${i}" tabindex="${i ? -1 : 0}" aria-label="${n}" aria-pressed="false"><img loading="lazy" src="img/moves/${f}.webp" alt=""></button></li>`).join('') + '<li id="grown" aria-hidden="true"><img alt=""><span></span></li>';
+wall.innerHTML = both.map(([f, n], i) => `<li><button type="button" data-i="${i}" tabindex="${i ? -1 : 0}" aria-label="${n}" aria-pressed="false"><img loading="lazy" src="img/moves/small/${f}.webp" alt=""></button></li>`).join('') + '<li id="grown" aria-hidden="true"><img class="one" alt=""><img class="pair" alt=""><span></span></li>';
 const tiles = [...wall.querySelectorAll('button')], big = $('grown'), GROW = 1500, REST = 2600, GAP = 500;
+// Steps of 17 wander around the wall: a new person and move each time, seated then standing, and all 48 before any repeat.
+const after = i => (i + 17) % both.length, ready = i => { new Image().src = `img/moves/${both[i][0]}.webp`; };
 let shown = -1, next = 0, playing = !still.matches, seen = false, moving = false, wanted = null, timer = 0;
 const later = (f, ms) => { clearTimeout(timer); timer = setTimeout(f, ms); };
 const run = async out => {
@@ -277,25 +306,29 @@ const run = async out => {
   await big.animate([from, still.matches ? {opacity: 1} : {transform: 'none', borderRadius: '26px'}], ease).finished;
 };
 const grow = async i => {
-  moving = true; shown = i; const [f, n] = both[i], img = big.firstChild, li = tiles[i].parentNode;
-  img.src = `img/moves/${f}.webp`; big.lastChild.textContent = n; try { await img.decode(); } catch {}
+  moving = true; shown = i; const [f, n, [w, h, x, y, s]] = both[i], [small, pair] = big.children, li = tiles[i].parentNode;
+  big.classList.remove('two'); small.src = `img/moves/small/${f}.webp`; pair.src = `img/moves/${f}.webp`; big.lastChild.textContent = n;
+  // It grows straight away as the tiny picture. That person then slides to their own place in the pair, and the other pose fades in.
+  const k = Math.min(92 / w, 75 / h);
+  const spot = `translate(${((x - w / 2) * k / .84).toFixed(2)}%,${(((y - h / 2) * k - 8.5) / .84).toFixed(2)}%) scale(${(s * k / 84).toFixed(3)})`;
+  pair.decode().then(() => { if (shown === i && wanted === null) big.classList.add('two'); }, () => {});
   const size = Math.min(300, wall.offsetWidth * .72), fit = (at, all) => Math.max(0, Math.min(all - size, at + li.offsetWidth / 2 - size / 2));
-  big.style.cssText = `display:block;width:${size}px;height:${size}px;left:${fit(li.offsetLeft, wall.offsetWidth)}px;top:${fit(li.offsetTop, wall.offsetHeight)}px`;
+  big.style.cssText = `display:block;width:${size}px;height:${size}px;left:${fit(li.offsetLeft, wall.offsetWidth)}px;top:${fit(li.offsetTop, wall.offsetHeight)}px;--spot:${spot}`;
   tiles[i].setAttribute('aria-pressed', true); await run(false); moving = false; step(REST);
 };
-const shrink = async () => { moving = true; tiles[shown].setAttribute('aria-pressed', false); await run(true); big.style.display = 'none'; shown = -1; moving = false; step(GAP); };
+const shrink = async () => { moving = true; tiles[shown].setAttribute('aria-pressed', false); big.classList.remove('two'); await run(true); big.style.display = 'none'; shown = -1; moving = false; step(GAP); };
 // What happens next: a picture someone asked for comes first, then the slow tour, if it is playing and on screen.
 const step = ms => {
   clearTimeout(timer); if (moving) return;
   if (wanted !== null) { if (shown >= 0) return shrink(); const w = wanted; wanted = null; if (w >= 0) return grow(w); }
   if (!playing || !seen || document.hidden) return;
-  later(() => { if (moving) return; if (shown >= 0) return shrink(); const i = next; next = (i + 1) % both.length; grow(i); }, ms);
+  later(() => { if (moving) return; if (shown >= 0) return shrink(); const i = next; next = after(i); grow(i); ready(next); }, ms);
 };
 const play = on => { playing = on; hold.textContent = on ? 'Pause' : 'Play'; step(300); };
 hold.hidden = still.matches; hold.onclick = () => play(!playing);
 wall.onclick = e => {
   const b = e.target.closest('button'); if (!b && !e.target.closest('#grown')) return;
-  const i = b ? +b.dataset.i : shown; wanted = i === shown ? -1 : i; if (wanted >= 0) next = (wanted + 1) % both.length; if (b) focusOn(i, false); play(false);
+  const i = b ? +b.dataset.i : shown; wanted = i === shown ? -1 : i; if (wanted >= 0) next = after(wanted); if (b) focusOn(i, false); play(false);
 };
 // One stop for the Tab key, then the arrow keys move between pictures.
 const focusOn = (i, go = true) => { for (const b of tiles) b.tabIndex = -1; tiles[i].tabIndex = 0; if (go) tiles[i].focus(); };
