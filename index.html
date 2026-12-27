@@ -58,6 +58,10 @@ nav .name{display:flex;gap:12px;align-items:center;font-weight:700;font-size:20p
 #pairs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:20px 0 0;padding:18px 0 0;border-top:1px solid #45516A;font-size:15px;line-height:1.3}
 #pairs svg{width:42px;height:42px;display:block;margin:0 auto 8px}
 
+#tour video{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:36px;border-radius:26px;border:1px solid var(--line);background:#1B1E22}
+#tour video.tall{aspect-ratio:9/16;max-width:420px;margin-inline:auto}
+#tour details{margin-top:20px;color:var(--soft)}#tour summary{cursor:pointer;padding-block:10px;color:var(--mark);font-weight:650}#tour ol{padding-left:22px;margin:8px 0 0;max-width:62ch}#tour ol li{margin-top:8px}
+
 .steps{display:grid;gap:28px;margin-top:40px;counter-reset:s;list-style:none;padding:0}
 .steps li{border-top:2px solid var(--mark);padding-top:18px}
 .steps p{color:var(--soft);margin-top:8px}
@@ -106,7 +110,7 @@ footer :focus-visible{outline-color:var(--gold)}
 <header class="band top"><div class="in">
 <nav aria-label="Main">
 <a class="name" href="#main"><svg width="44" height="44" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="31" fill="#2A2E33"/><g transform="translate(17.42 22.14) scale(.118)"><path d="M82,402 C200,388 300,342 345,292 C392,240 398,140 312,124 C238,112 214,196 252,246 C285,292 340,322 412,322 C470,322 510,312 540,298" fill="none" stroke="#E8BA4C" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Tandem</a>
-<a href="#games">Games</a><a href="#safety">Safety</a><a href="#clinicians">Clinicians</a><a href="game-designer.html">Design a game</a><a href="https://github.com/chiral-code/tandem-app">Code</a>
+<a href="#tour">Video</a><a href="#games">Games</a><a href="#safety">Safety</a><a href="#clinicians">Clinicians</a><a href="game-designer.html">Design a game</a><a href="https://github.com/chiral-code/tandem-app">Code</a>
 </nav>
 <main id="main" class="hero">
 <div>
@@ -125,6 +129,24 @@ footer :focus-visible{outline-color:var(--gold)}
 </section>
 </main>
 </div></header>
+
+<section class="band" id="tour" style="padding-bottom:0"><div class="in">
+<h2>See Tandem in 90 seconds</h2>
+<p class="lead">Nothing plays until you press play. There is soft music and no talking, so it works just as well with the sound off.</p>
+<video id="film" controls playsinline preload="none" width="1920" height="1080" poster="video/tour.webp" src="video/tour.mp4" aria-label="A 90-second tour of Tandem, with words on screen and soft music"><a href="video/tour.mp4">Download the video</a></video>
+<details><summary>What the video shows, in words</summary><ol>
+<li>The Tandem logo draws itself. Move and remember, at your own pace.</li>
+<li>Practice moving and thinking together. Home has one big round Start button.</li>
+<li>It starts with how you feel: two quick taps, or skip them. On a tired or foggy day, the session gets gentler.</li>
+<li>Thirteen games, and each one shows you how to play. A small figure acts out One Back, Sequence and Rule Switch.</li>
+<li>See a cue, do its exercise, tap. The next cue comes after your tap. If you forgot one, the answer is one tap away.</li>
+<li>Sit, stand, roll or walk. Every move has a seated version.</li>
+<li>Make it yours, with a color, a theme, a font and a text size.</li>
+<li>Design a game for someone on the web page. They scan its code with an Android phone, and Tandem opens the game by name.</li>
+<li>Your log stays on your phone. Two pages of a sample report show what you could share with your care team.</li>
+<li>Nothing flashes. No streaks, no scores. No account. No internet access.</li>
+</ol></details>
+</div></section>
 
 <section class="band"><div class="in">
 <h2>How a session goes</h2>
@@ -190,6 +212,8 @@ footer :focus-visible{outline-color:var(--gold)}
 <script>
 {
 const $ = id => document.getElementById(id);
+// Phones get the tall version. Chosen once, so turning the phone never interrupts it.
+if (matchMedia('(max-width:700px)').matches) { const f = $('film'); f.className = 'tall'; f.width = 1080; f.height = 1920; f.poster = 'video/tour-tall.webp'; f.src = 'video/tour-tall.mp4'; }
 const shapes = {circle: 'M100 44a56 56 0 1 0 .01 0z', square: 'M50 50h100v100H50z', triangle: 'M100 42L156 148H44z'};
 const pairs = [
   {color: 'Teal', shape: 'circle', fill: '#5FB3A8', shade: '#20544E', move: 'Marching in place', pic: 'march'},
