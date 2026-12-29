@@ -97,6 +97,22 @@ abstract class UiTestBase {
         rule.waitForIdle()
     }
 
+    /** Puts the keyboard away after typing. While it slides in the page moves, and a tap can land beside its button. */
+    protected fun closeKeyboard() {
+        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
+        fun up(): Boolean {
+            var shows = false
+            scenario?.onActivity { shows = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(ime) == true }
+            return shows
+        }
+        // It comes up a moment after typing, or not at all on a device with its own keys.
+        runCatching { rule.waitUntil(2_000) { up() } }
+        scenario?.onActivity { androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView).hide(ime) }
+        rule.waitUntil(5_000) { !up() }
+        Thread.sleep(500)
+        rule.waitForIdle()
+    }
+
     protected fun hasTextNode(text: String) = hasText(text)
 
     /** The cue circle: both the cue and the Done button. */

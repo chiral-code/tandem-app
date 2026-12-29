@@ -71,8 +71,8 @@ class ProtectEnergyTest {
                 assertFalse(a.offerMoreChallenge)
             }
         }
-        assertEquals("Round 2", on.usualPlan().roundWords(2))
-        assertEquals("Round 2 of 5", Settings().usualPlan().roundWords(2))
+        assertEquals("time ends it, so there is no total", "Cue 5", on.usualPlan().cueWords(2, 1))
+        assertEquals("Cue 9 of 40", Settings().usualPlan().cueWords(2, 1))
     }
 
     @Test

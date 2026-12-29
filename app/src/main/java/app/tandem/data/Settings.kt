@@ -111,6 +111,11 @@ data class Settings(
     val beatSec: Int = Beat.DEFAULT_SEC,
     /** How long a round lasts on a beat. */
     val roundSec: Int = RoundLength.DEFAULT_SEC,
+    /**
+     * How many cues a session is: the last number picked under "How much today?", or the one a game came
+     * with. Null is no set amount. A time picked for today goes first, and is not kept here.
+     */
+    val cues: Int? = null,
     /** A soft, low tick with each cue on a beat. Off to start. */
     val beatTick: Boolean = false,
     /** Games that ask "what were they, in order?" */

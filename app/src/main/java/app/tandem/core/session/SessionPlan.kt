@@ -19,7 +19,7 @@ data class SessionPlan(
     /** How many keys are in play: 2, 3 or 4. */
     val pairs: Int = 3,
     val maxReps: Int = 2,
-    /** "How much today?": a time or a number of cues. Only a gentle note when reached. */
+    /** "How much today?": a number of cues, which is the whole session, or a time, which is only a gentle note. */
     val goal: SessionGoal? = null,
     /** Seconds from one cue to the next when cues come on a beat, or null when each waits for a tap. */
     val beatSec: Int? = null,
@@ -39,6 +39,10 @@ data class SessionPlan(
     val restLongerOnPurpose: Boolean = false,
     /** "Protect my energy": the session ends at its time, after the cue in hand, and more is never offered. */
     val protectEnergy: Boolean = false,
+    /** A program's limit on how many times someone plays between rests. */
+    val mostRounds: Int? = null,
+    /** With a picked number of cues: how many come before each rest, adding up to that number. */
+    val stretches: List<Int>? = null,
 ) {
     init {
         require(pairs in Slots.MIN_PAIRS..Slots.MAX_PAIRS) { "pairs must be ${Slots.MIN_PAIRS}..${Slots.MAX_PAIRS}" }
@@ -48,8 +52,50 @@ data class SessionPlan(
 
     private val usualCues: Int get() = if (protectEnergy) ProtectEnergy.CUES_PER_ROUND else CUES_PER_ROUND
 
-    /** "Round 2 of 5", or only "Round 2" when the time, not the rounds, is what ends it. */
-    fun roundWords(round: Int): String = if (protectEnergy) "Round $round" else "Round $round of $rounds"
+    /** How many cues come before the rest that ends this [round]. */
+    fun cuesIn(round: Int): Int = stretches?.getOrNull(round - 1) ?: cuesPerRound
+
+    /** Every cue of the session, however many rests there are. */
+    val totalCues: Int get() = stretches?.sum() ?: (rounds * cuesPerRound)
+
+    /** Time, not a number of cues, is what this session goes by. */
+    private val byTime: Boolean get() = protectEnergy || goal is SessionGoal.Minutes
+
+    /** "Cue 9 of 10", counted through the whole session, or only "Cue 9" when it goes by time. */
+    fun cueWords(round: Int, index: Int): String {
+        val number = (1 until round).sumOf(::cuesIn) + index
+        return if (byTime) "Cue $number" else "Cue $number of $totalCues"
+    }
+
+    /** What is ahead, shown with the pairs: "10 cues", or the time. */
+    val lengthWords: String
+        get() = when {
+            protectEnergy -> maxMinutes?.let(ProtectEnergy::minuteWords).orEmpty()
+            goal is SessionGoal.Minutes -> goal.words
+            else -> SessionGoal.Cues(totalCues).words
+        }
+
+    /**
+     * Fits the session to what was picked under "How much today?". A number of cues is the whole
+     * session: exactly that many, then it ends. A longer one is shared out evenly between rests, and a
+     * few cues left over join the others. They get a rest of their own on a beat, on a harder day or in
+     * a program, so nobody goes longer without one than was set.
+     */
+    fun picked(goal: SessionGoal?): SessionPlan {
+        if (protectEnergy) return copy(goal = null)
+        if (goal !is SessionGoal.Cues) return copy(goal = goal)
+        val each = cuesPerRound
+        val count = minOf(goal.count, (mostRounds ?: Int.MAX_VALUE / each) * each)
+        val roundedUp = (count + each - 1) / each
+        val shared = if (game == Game.COUNT_RECALL) {
+            // Lists stay whole, except the last when the number runs out.
+            List(roundedUp) { minOf(each, count - it * each) }
+        } else {
+            val parts = if (onABeat || restLongerOnPurpose) roundedUp else ((count + each / 2) / each).coerceAtLeast(1)
+            List(parts) { count / parts + if (it < count % parts) 1 else 0 }
+        }
+        return copy(goal = goal, rounds = shared.size, stretches = shared)
+    }
 
     /** Count and Recall asks after every list, not only at the end of a round. */
     val recallEvery: Int get() = if (game == Game.COUNT_RECALL) listLength else 0
@@ -152,13 +198,13 @@ object DayAdjuster {
         if (plan.listLength != usual.listLength) {
             changes += Adjustment("Cues to remember", "${plan.listLength} at a time, fewer")
         }
-        if (plan.rounds != usual.rounds) {
-            changes += Adjustment("Rounds", "Up to ${plan.rounds}")
+        if (plan.totalCues < usual.totalCues && !plan.protectEnergy) {
+            changes += Adjustment("Cues", "Up to ${plan.totalCues}, or the number you picked")
         }
         if (plan.onABeat) {
-            if (plan.roundSec != usual.roundSec) changes += Adjustment("Round length", "${plan.roundSec} s, shorter")
-        } else if (plan.cuesPerRound != usual.cuesPerRound) {
-            changes += Adjustment("Cues per round", "${plan.cuesPerRound}, fewer")
+            if (plan.roundSec != usual.roundSec) changes += Adjustment("Time before a rest", "${plan.roundSec} s, shorter")
+        } else if (plan.cuesPerRound < usual.cuesPerRound) {
+            changes += Adjustment("Cues before a rest", "About ${plan.cuesPerRound}, fewer")
         }
         if (plan.minRestSec != usual.minRestSec) {
             changes += Adjustment("Minimum rest", "${formatClock(plan.minRestSec)}, longer")

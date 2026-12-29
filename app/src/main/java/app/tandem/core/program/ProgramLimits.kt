@@ -81,6 +81,7 @@ data class ProgramLimits(
     /** The parts of a session that aren't settings: rounds, rest and the time cap. */
     fun limit(plan: SessionPlan): SessionPlan = plan.copy(
         rounds = minOf(plan.rounds, maxRounds ?: plan.rounds),
+        mostRounds = maxRounds,
         minRestSec = maxOf(plan.minRestSec, minRestSec ?: 0),
         maxMinutes = listOfNotNull(plan.maxMinutes, maxSessionMin).minOrNull(),
         heartCeiling = HeartGate.ceiling(plan.heartCeiling, heartCeiling),

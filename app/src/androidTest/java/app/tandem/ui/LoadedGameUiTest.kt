@@ -105,6 +105,32 @@ class LoadedGameUiTest : UiTestBase() {
     }
 
     @Test
+    fun aGameWithANumberOfCuesIsThatLong() {
+        val three = GameCode.encode(DesignedGame("Kitchen counter", GameSetup.from(Settings(game = Game.COLORS, paceSec = 1, cues = 3))))
+        launchFrom(GameLink.forQr(three)) { ready(it).copy(askToSaveGames = false, cues = 25) }
+        waitFor("Kitchen counter")
+        tap("Start"); waitFor("How is your energy?")
+        tap("Skip this one"); tap("Skip this one")
+        waitFor("How much today?")
+        assertTrue("it opens on the game's number", exists("3") && exists("cues"))
+        tap("Continue")
+        tapWords("The game is 3\u00A0cues long.", "3\u00A0cues")
+        waitFor("Number of cues")
+        rule.onNodeWithContentDescription("One cue fewer").performClick()
+        tap("Done")
+        waitFor("The game is 2\u00A0cues long.")
+        tap("Start the game")
+        waitFor("2 cues")
+        tap("Start")
+        repeat(2) {
+            rule.waitUntil(15_000) { circleShows() && !betweenCues() }
+            tapCircle()
+        }
+        waitFor("Session done")
+        assertTrue(exists("You picked 2 cues"))
+    }
+
+    @Test
     fun aGameWaitsForSetupAndABrokenOneSaysSo() {
         launchFrom(GameLink.forQr(code)) { it }
         // New to the app: setup comes first, and the title page does not jump in.

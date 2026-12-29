@@ -22,6 +22,7 @@ enum class ReportPart(val title: String) {
     CHECK_INS("Energy, brain fog and feeling words"),
     SESSIONS("Sessions"),
     MOVES("Which moves"),
+    ACTIVITIES("Activities you added"),
     HEART("Heart rate"),
     CHECK_UPS("Check-ups"),
 }
@@ -67,11 +68,14 @@ data class ReportSession(
     }
 }
 
+/** Something they did away from the games, in their own words. */
+data class ReportActivity(val date: LocalDate, val what: String, val minutes: Int?, val feltStep: Int?)
+
 /** One day worth asking about, with everything that happened on it together. */
 data class AskDay(val date: LocalDate, val what: String, val games: String, val arrived: String?)
 
 /**
- * What the care-team PDF holds: dates, check-ins and sessions only.
+ * What the care-team PDF holds: dates, check-ins, sessions and the activities they added.
  * It never carries the person's name, pronouns or anything else from Settings,
  * because it is built from the log alone.
  */
@@ -80,6 +84,7 @@ data class CareReport(
     val to: LocalDate,
     val days: List<ReportDay>,
     val sessions: List<ReportSession>,
+    val activities: List<ReportActivity> = emptyList(),
     /** The newest check-up in these dates, and what its move is called. */
     val latestCheckUp: CheckUpResult? = null,
     val checkUpMove: String? = null,
@@ -197,6 +202,8 @@ data class CareReport(
             val latest = here.lastOrNull()
             return CareReport(
                 from, to, days, sessions,
+                activities = data.activities.sortedWith(compareBy({ it.date }, { it.savedAtMillis }))
+                    .mapNotNull { a -> parse(a.date)?.takeIf(::inRange)?.let { ReportActivity(it, a.what, a.minutes, a.rating?.let { r -> r.ordinal + 1 }) } },
                 latestCheckUp = latest,
                 checkUpMove = latest?.let { moveNames[it.moveId] },
                 sameMove = checkUps.filter { it.moveId == latest?.moveId }.takeLast(TwoThings.SHOWN),
@@ -224,7 +231,7 @@ data class CareReport(
         }
 
         private fun earliest(data: LogData): LocalDate? =
-            (data.checkIns.map { it.date } + data.sessions.map { it.date } + data.checkUps.map { it.date }).mapNotNull(::parse).minOrNull()
+            (data.checkIns.map { it.date } + data.sessions.map { it.date } + data.checkUps.map { it.date } + data.activities.map { it.date }).mapNotNull(::parse).minOrNull()
 
         private fun parse(iso: String): LocalDate? = runCatching { LocalDate.parse(iso) }.getOrNull()
     }

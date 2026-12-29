@@ -59,6 +59,7 @@ class ClinicDatabaseTest {
         CustomMoveStore(db.customMoves(), id).add(CustomMove(0, "Wave $id", "Wave.", false, Effort.LOWER))
         db.nextDay().put(NextDayEntity(id, day, null, 1))
         db.checkUps().insert(LogMapping.checkUpRow(app.tandem.core.progress.CheckUpResult(day, "march", 20, 18, 1.0, 0.5, id), id))
+        db.activities().put(app.tandem.data.db.ActivityEntity(0, id, day, "Gardening", 45, "EASY", id))
         clinic.setProgram(id, ProgramLimits(maxPairs = 2), locked = true)
     }
 

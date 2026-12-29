@@ -14,6 +14,7 @@ import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
 import app.tandem.core.session.Pace
 import app.tandem.core.session.RoundLength
+import app.tandem.core.session.SessionGoal
 import app.tandem.data.db.SavedGameDao
 import app.tandem.data.db.SavedGameEntity
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,8 @@ data class GameSetup(
     val roundSec: Int = RoundLength.DEFAULT_SEC,
     /** Null in earlier saves, which then ask as that game does by default. */
     val recall: Boolean? = null,
+    /** How many cues the game is. Null in earlier saves and codes, which leave it to the person. */
+    val cues: Int? = null,
 ) {
     private val asks: Boolean get() = Recall.alwaysOn(game) || (recall ?: Recall.onByDefault(game))
 
@@ -78,6 +81,7 @@ data class GameSetup(
         beatSec = Beat.clamp(if (s.protectEnergy) maxOf(beatSec, minOf(s.beatSec, ProtectEnergy.BEAT_SEC)) else beatSec, game),
         roundSec = RoundLength.clamp(roundSec),
         recallGames = if (asks) s.recallGames + game else s.recallGames - game,
+        cues = cues ?: s.cues,
     )
 
     /**
@@ -107,10 +111,15 @@ data class GameSetup(
             beatSec = if (cuesMove == CuesMove.ON_A_BEAT) Beat.clamp(beatSec, game) else Beat.DEFAULT_SEC,
             roundSec = if (cuesMove == CuesMove.ON_A_BEAT) RoundLength.clamp(roundSec) else RoundLength.DEFAULT_SEC,
             recall = asks,
+            cues = SessionGoal.cues(cues)?.count,
         )
     }
 
-    fun matches(other: GameSetup): Boolean = normalized() == other.normalized()
+    /** The same game, however many cues it is played for, so a shorter day never asks to save it again. */
+    fun matches(other: GameSetup): Boolean = normalized().copy(cues = null) == other.normalized().copy(cues = null)
+
+    /** The same game and the same number of cues. */
+    fun same(other: GameSetup): Boolean = normalized() == other.normalized()
 
     /** "Colored Shapes, 3 pairs". */
     val defaultName: String get() = if (game == Game.COUNT_RECALL) "${game.title}, ${gameOptions.recallLength} at a time" else "${game.title}, $pairs pairs"
@@ -133,6 +142,7 @@ data class GameSetup(
             beatSec = s.beatSec,
             roundSec = s.roundSec,
             recall = s.asksRecall(s.game),
+            cues = s.cues,
         )
     }
 }
@@ -183,7 +193,7 @@ class SavedGames(private val dao: SavedGameDao, private val profileId: Long, pri
 
     suspend fun all(): List<SavedGame> = dao.all(profileId).mapNotNull(::fromRow)
 
-    suspend fun matching(setup: GameSetup): SavedGame? = all().firstOrNull { it.setup.matches(setup) }
+    suspend fun matching(setup: GameSetup): SavedGame? = all().firstOrNull { it.setup.same(setup) }
 
     suspend fun save(name: String, setup: GameSetup): Long {
         val t = now()

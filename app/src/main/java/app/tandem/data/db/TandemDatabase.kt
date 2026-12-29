@@ -22,8 +22,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         NextDayEntity::class,
         DeviceEntity::class,
         CheckUpEntity::class,
+        ActivityEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // profile_settings
@@ -36,6 +37,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         AutoMigration(from = 8, to = 9), // heart-rate columns
         AutoMigration(from = 9, to = 10), // check_up
         AutoMigration(from = 10, to = 11), // next_day_check.dayAfter
+        AutoMigration(from = 11, to = 12), // activity
     ],
 )
 abstract class TandemDatabase : RoomDatabase() {
@@ -48,6 +50,7 @@ abstract class TandemDatabase : RoomDatabase() {
     abstract fun nextDay(): NextDayDao
     abstract fun device(): DeviceDao
     abstract fun checkUps(): CheckUpDao
+    abstract fun activities(): ActivityDao
     abstract fun programs(): ProgramDao
     abstract fun erase(): EraseDao
     abstract fun backup(): BackupDao

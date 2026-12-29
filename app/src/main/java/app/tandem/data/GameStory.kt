@@ -16,9 +16,10 @@ import app.tandem.core.game.canBeJustColor
 import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
 import app.tandem.core.session.Pace
+import app.tandem.core.session.SessionGoal
 
 /** What tapping some words of the story changes. */
-enum class StoryChoice { OWN, PAIRS, EXERCISE, LOOK, VOICE, PACE, MOVING, EXTRAS }
+enum class StoryChoice { OWN, CUES, PAIRS, EXERCISE, LOOK, VOICE, PACE, MOVING, EXTRAS }
 
 /** Some words, and the choice behind them when they can be tapped. [slot] says which pair, for exercises. */
 data class StoryPart(val text: String, val choice: StoryChoice? = null, val slot: Int = 0)
@@ -68,6 +69,7 @@ object GameStory {
                     )
                 }
             }
+            SessionGoal.cues(setup.cues)?.let { add(line(StoryPart("The game is "), StoryPart(it.words, StoryChoice.CUES), StoryPart(" long."))) }
             add(StoryLine(cues(setup)))
             add(StoryLine(pace(setup)))
             add(line(StoryPart("Extras: "), StoryPart(extras(setup), StoryChoice.EXTRAS), StoryPart(".")))
@@ -133,7 +135,7 @@ object GameStory {
         s.cuesMove == CuesMove.ON_A_BEAT -> listOf(
             StoryPart("A new cue comes "),
             StoryPart("every ${Beat.clamp(s.beatSec, s.game)} seconds", StoryChoice.PACE),
-            StoryPart(", in rounds of "),
+            StoryPart(", with a rest after "),
             StoryPart("${s.roundSec} seconds", StoryChoice.PACE),
             StoryPart("."),
         )

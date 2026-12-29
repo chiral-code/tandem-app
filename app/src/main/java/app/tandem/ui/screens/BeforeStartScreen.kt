@@ -144,7 +144,7 @@ fun BeforeStartScreen(
     var offer by remember { mutableStateOf<Suggestion>(Suggestion.None) }
     var worse by rememberSaveable { mutableStateOf(false) }
     // Kept here, so stepping back a question doesn't lose the number.
-    var countingCues by rememberSaveable { mutableStateOf(goal is SessionGoal.Cues) }
+    var countingCues by rememberSaveable { mutableStateOf(goal !is SessionGoal.Minutes) }
     var minutes by rememberSaveable { mutableIntStateOf((goal as? SessionGoal.Minutes)?.count ?: SessionGoal.MINUTES_START) }
     var cues by rememberSaveable { mutableIntStateOf((goal as? SessionGoal.Cues)?.count ?: SessionGoal.CUES_START) }
     var pickingWords by rememberSaveable { mutableStateOf(false) }

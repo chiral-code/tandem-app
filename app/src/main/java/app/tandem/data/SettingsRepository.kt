@@ -13,6 +13,7 @@ import app.tandem.core.moves.Stance
 import app.tandem.core.session.Beat
 import app.tandem.core.session.Pace
 import app.tandem.core.session.RoundLength
+import app.tandem.core.session.SessionGoal
 import app.tandem.data.db.LevelOptionsEntity
 import app.tandem.data.db.ProfileSettingsEntity
 import app.tandem.data.db.TandemDatabase
@@ -64,6 +65,7 @@ object SettingsCodec {
         paceSec = Pace.clamp(paceSec),
         beatSec = beatSec.coerceIn(Beat.MIN_SEC, Beat.MAX_SEC),
         roundSec = RoundLength.clamp(roundSec),
+        cues = SessionGoal.cues(cues)?.count,
         heartCeiling = heartCeiling?.coerceIn(ProgramLimits.HEART),
         protectMinutes = protectMinutes.coerceIn(app.tandem.core.checkin.ProtectEnergy.MINUTES),
         sessionBrightness = app.tandem.core.session.BrightnessCap.clamp(sessionBrightness),

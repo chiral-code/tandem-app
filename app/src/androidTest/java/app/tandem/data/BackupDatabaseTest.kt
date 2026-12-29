@@ -61,6 +61,7 @@ class BackupDatabaseTest {
         db.nextDay().put(NextDayEntity(id, "2026-12-01", "WORSE", 1, dayAfter = 2))
         db.nextDay().put(NextDayEntity(id, "2026-12-02", null, 1))
         db.checkUps().insert(LogMapping.checkUpRow(CheckUpResult("2026-12-01", wave, 20, 18, 1.0, 0.3333333333333333, id), id))
+        db.activities().put(app.tandem.data.db.ActivityEntity(0, id, "2026-12-01", "Gardening", 45, "EASY", id))
         Clinic(db).setProgram(id, ProgramLimits(maxPairs = 2), locked)
         return wave
     }
@@ -92,6 +93,7 @@ class BackupDatabaseTest {
         assertEquals(SavedGames(old.savedGames(), me).all().map { it.name to it.setup }, SavedGames(fresh.savedGames(), me).all().map { it.name to it.setup })
         assertEquals(old.nextDay().observe(me).first(), fresh.nextDay().observe(me).first())
         assertEquals(Clinic(old).program(me), Clinic(fresh).program(me))
+        assertEquals(old.activities().observe(me).first().map(LogMapping::activity), fresh.activities().observe(me).first().map(LogMapping::activity))
     }
 
     /** On a shared device the row numbers are already taken, so everything is renumbered and still points the right way. */

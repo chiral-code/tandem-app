@@ -42,7 +42,7 @@ import app.tandem.ui.theme.familyFor
 fun WelcomeScreen(onSetUp: () -> Unit, onBringBack: () -> Unit = {}) {
     Page(
         title = "Move and remember, at your own pace",
-        subtitle = "Short rounds pair a calm cue with a gentle movement. Rest waits until you are ready.",
+        subtitle = "Short games pair a calm cue with a gentle movement. Rest waits until you are ready.",
         bottom = { PrimaryButton("Set up", onSetUp) },
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -61,6 +61,7 @@ import app.tandem.core.moves.SlotDefaults
 import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
 import app.tandem.core.session.RoundLength
+import app.tandem.core.session.SessionGoal
 import app.tandem.data.CountBy
 import app.tandem.data.CueVoice
 import app.tandem.data.GameSetup
@@ -169,6 +170,7 @@ private val GROUP_KEYS = GameGroup.entries.map { it.name }
 /** The folded rows on the set-up screen, top to bottom. */
 internal enum class Fold(val title: String) {
     OWN("Game options"),
+    CUES("Number of cues"),
     PAIRS("Your pairs"),
     LOOK("What cues show"),
     VOICE("How cues come"),
@@ -235,6 +237,8 @@ fun GameSetupScreen(
         val rows = Fold.entries.filter { row ->
             when (row) {
                 Fold.OWN -> settings.game.hasOptions
+                // Asked just before this, under "How much today?".
+                Fold.CUES -> false
                 Fold.LOOK -> settings.game.canBeJustColor(settings.gameOptions)
                 else -> true
             }
@@ -264,6 +268,7 @@ fun GameSetupScreen(
 internal fun FoldPanel(row: Fold, settings: Settings, moves: Map<String, Move>, onChange: ((Settings) -> Settings) -> Unit, onPickMove: (Int) -> Unit) {
     when (row) {
         Fold.OWN -> GameOptionsPanel(settings, onChange)
+        Fold.CUES -> CuesPanel(settings, onChange)
         Fold.PAIRS -> PairsPanel(settings, moves, onChange, onPickMove)
         Fold.LOOK -> LookPanel(settings, onChange)
         Fold.VOICE -> VoicePanel(settings, onChange)
@@ -299,6 +304,7 @@ private fun Settings.cuesCome(): CueVoice =
 /** What a folded row says is picked now. */
 private fun summaryFor(row: Fold, s: Settings): String = when (row) {
     Fold.OWN -> ownSummary(s)
+    Fold.CUES -> SessionGoal.cues(s.cues)?.words ?: "No set amount"
     Fold.PAIRS -> if (s.game == Game.COUNT_RECALL) "One move, kept going" else "${s.pairs} pairs"
     Fold.LOOK -> s.cueLook.title
     Fold.VOICE -> s.cuesCome().title
@@ -491,7 +497,7 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
     if (sheet.links.isNotEmpty()) {
         PanelHeading("Pairs to remember")
         if (settings.shufflePairs) {
-            Note("The pairs are shuffled when you start, and shown before the first round.")
+            Note("The pairs are shuffled when you start, and shown before the first cue.")
         } else {
             sheet.links.forEach { link ->
                 Row(
@@ -534,7 +540,7 @@ private fun PacePanel(settings: Settings, onChange: ((Settings) -> Settings) -> 
     )
     Stepper(beat, "$beat seconds", slowest..Beat.MAX_SEC, 1, "One second less", "One second more") { v -> onChange { it.copy(beatSec = v) } }
     limits.minBeatSec?.let { SetByProgram("Set by your program: at least $it seconds.") }
-    OptionHeading("How long a round lasts", "Then you rest for as long as you like.")
+    OptionHeading("How long before a rest", "Then you rest for as long as you like.")
     Stepper(
         settings.roundSec, "${settings.roundSec} seconds", RoundLength.MIN_SEC..(limits.maxRoundSec ?: RoundLength.MAX_SEC), RoundLength.STEP_SEC,
         "${RoundLength.STEP_SEC} seconds shorter", "${RoundLength.STEP_SEC} seconds longer",
@@ -546,6 +552,14 @@ private fun PacePanel(settings: Settings, onChange: ((Settings) -> Settings) -> 
         { on -> onChange { it.copy(beatTick = on) } },
         detail = "A quiet, low sound with each cue. It follows your phone's volume.",
     )
+}
+
+/** How many cues the session is. It ends after the last one. */
+@Composable
+private fun CuesPanel(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+    val cues = SessionGoal.cues(settings.cues) ?: SessionGoal.Cues(SessionGoal.CUES_START)
+    Note("The game ends after the last one. You can stop any time.")
+    Stepper(cues.count, cues.words, SessionGoal.CUE_RANGE, 1, "One cue fewer", "One cue more") { v -> onChange { it.copy(cues = v) } }
 }
 
 /** Minus, the value in words, plus. */
@@ -655,14 +669,14 @@ private fun ExtrasPanel(settings: Settings, onChange: ((Settings) -> Settings) -
         "Pair hints",
         settings.pairHints,
         { on -> onChange { it.copy(pairHints = on) } },
-        detail = "Your pairs show before each round, and Show the exercise stays on screen.",
+        detail = "Your pairs show before you start and at each rest, and Show the exercise stays on screen.",
     )
     if (!Recall.alwaysOn(settings.game)) {
         PlainSwitchRow(
             "Recall card",
             settings.asksRecall(settings.game),
             { on -> onChange { it.copy(recallGames = if (on) it.recallGames + it.game else it.recallGames - it.game) } },
-            detail = "After each round, asks what the cues were, in order. Show me always gives the answer.",
+            detail = "At each rest and at the end, asks what the cues were, in order. Show me always gives the answer.",
         )
     }
     PlainSwitchRow(

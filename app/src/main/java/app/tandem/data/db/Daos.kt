@@ -60,6 +60,7 @@ abstract class EraseDao {
     @Query("DELETE FROM custom_move WHERE profileId = :id") abstract suspend fun customMoves(id: Long)
     @Query("DELETE FROM next_day_check WHERE profileId = :id") abstract suspend fun nextDay(id: Long)
     @Query("DELETE FROM check_up WHERE profileId = :id") abstract suspend fun checkUps(id: Long)
+    @Query("DELETE FROM activity WHERE profileId = :id") abstract suspend fun activities(id: Long)
     @Query("DELETE FROM program WHERE profileId = :id") abstract suspend fun program(id: Long)
     @Query("DELETE FROM profile WHERE id = :id") abstract suspend fun profile(id: Long)
 
@@ -67,7 +68,7 @@ abstract class EraseDao {
     @Transaction
     open suspend fun everythingOf(id: Long) {
         checkIns(id); rounds(id); stops(id); sessions(id); settings(id)
-        levelOptions(id); savedGames(id); customMoves(id); nextDay(id); checkUps(id)
+        levelOptions(id); savedGames(id); customMoves(id); nextDay(id); checkUps(id); activities(id)
     }
 }
 
@@ -91,6 +92,9 @@ interface BackupDao {
 
     @Query("SELECT * FROM check_up WHERE profileId = :id ORDER BY savedAt")
     suspend fun checkUps(id: Long): List<CheckUpEntity>
+
+    @Query("SELECT * FROM activity WHERE profileId = :id ORDER BY date, savedAt")
+    suspend fun activities(id: Long): List<ActivityEntity>
 
     @Query("SELECT * FROM custom_move WHERE profileId = :id ORDER BY created, id")
     suspend fun customMoves(id: Long): List<CustomMoveEntity>
@@ -251,6 +255,19 @@ interface CheckUpDao {
 
     @Insert
     suspend fun insert(row: CheckUpEntity)
+}
+
+@Dao
+interface ActivityDao {
+    @Query("SELECT * FROM activity WHERE profileId = :profileId ORDER BY date, savedAt")
+    fun observe(profileId: Long): Flow<List<ActivityEntity>>
+
+    /** Adds one, or changes the one with the same id. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(row: ActivityEntity)
+
+    @Query("DELETE FROM activity WHERE profileId = :profileId AND id = :id")
+    suspend fun delete(profileId: Long, id: Long)
 }
 
 @Dao

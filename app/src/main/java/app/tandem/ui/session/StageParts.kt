@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,7 +51,7 @@ internal fun TopLine(where: String, onSkip: (() -> Unit)? = null, skipEnabled: B
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.Center,
     ) {
-        // "Round 1 of 5" and "Cue 2 of 8" each stay whole. Too wide for one line, they go on two.
+        // Parts stay whole. Too wide for one line, they go on two.
         FlowRow(
             Modifier.align(Alignment.CenterVertically).semantics(mergeDescendants = true) {
                 traversalIndex = 1f
@@ -116,10 +115,10 @@ internal fun StageButton(text: String, onClick: () -> Unit, enabled: Boolean = t
     ) { Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
 }
 
-/** The picked time or cues are reached: a still note, never a sound burst or a flash. */
+/** The picked time is up: a still note, never a sound burst or a flash. */
 @Composable
 internal fun GoalNote(ui: SessionUi, onKeepGoing: () -> Unit, onEnd: () -> Unit) {
-    val goal = ui.plan.goal ?: return
+    val goal = ui.plan.goal as? SessionGoal.Minutes ?: return
     if (!ui.goalReached) return
     Surface(
         color = Palette.StageCard,
@@ -130,7 +129,7 @@ internal fun GoalNote(ui: SessionUi, onKeepGoing: () -> Unit, onEnd: () -> Unit)
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(
-                    if (goal is SessionGoal.Cues) Icons.Outlined.Check else Icons.Outlined.Schedule,
+                    Icons.Outlined.Schedule,
                     contentDescription = null,
                     tint = Palette.CueInk,
                 )

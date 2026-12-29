@@ -32,22 +32,22 @@ class RhythmAndRecallUiTest : UiTestBase() {
         // Nothing to tap: the circle is only a picture, and the line says so.
         circle().assertHasNoClickAction()
         waitFor("The next cue comes by itself", substring = true)
-        waitFor("Cue 2 of 15", substring = true, timeoutMs = 20_000)
+        waitFor("Cue 2 of 75", substring = true, timeoutMs = 20_000)
         tap("Stop")
         waitFor("Stop here?")
-        val at = (1..15).first { exists("Cue $it of 15", substring = true) }
+        val at = (1..15).first { exists("Cue $it of 75", substring = true) }
         Thread.sleep(9_000)
         rule.waitForIdle()
-        assertTrue("the beat waits while someone decides", exists("Cue $at of 15", substring = true))
+        assertTrue("the beat waits while someone decides", exists("Cue $at of 75", substring = true))
         tap("Keep going")
-        waitFor("Cue ${at + 1} of 15", substring = true, timeoutMs = 20_000)
+        waitFor("Cue ${at + 1} of 75", substring = true, timeoutMs = 20_000)
     }
 
     @Test
     fun onABeatNothingIsMissedWhileOutOfTheApp() {
         launch { ready(it).copy(askToSaveGames = false, game = Game.COLORS, cuesMove = CuesMove.ON_A_BEAT, beatSec = 8, roundSec = 120) }
         startGameFromHome()
-        fun cue() = (1..15).first { exists("Cue $it of 15", substring = true) }
+        fun cue() = (1..15).first { exists("Cue $it of 75", substring = true) }
         val before = cue()
         moveTo(Lifecycle.State.CREATED)
         // Long enough for three cues, if the beat were still running.
@@ -80,7 +80,7 @@ class RhythmAndRecallUiTest : UiTestBase() {
         assertTrue(said("Place 3: ${shown[2]}"))
         listOf("wrong", "correct", "score", "%", "right").forEach { assertTrue(it, !exists(it, substring = true)) }
         tap("Continue")
-        waitFor("Cue 4 of 9", substring = true)
+        waitFor("Cue 4 of 45", substring = true)
     }
 
     @Test
@@ -116,7 +116,7 @@ class RhythmAndRecallUiTest : UiTestBase() {
         tap("Letters")
         tap("Pace")
         tap("On a beat")
-        waitFor("How long a round lasts")
+        waitFor("How long before a rest")
         assertTrue(exists("3 seconds"))
         rule.onNodeWithContentDescription("One second more").performClick()
         waitFor("4 seconds")

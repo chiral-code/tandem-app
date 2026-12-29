@@ -191,6 +191,19 @@ data class CheckUpEntity(
     val recallTogether: Double,
 )
 
+/** Something active someone did away from the games, in their own words. [rating] is stored by name. */
+@Entity(tableName = "activity", indices = [Index("profileId")])
+@Serializable
+data class ActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val date: String,
+    val what: String,
+    val minutes: Int?,
+    val rating: String?,
+    val savedAt: Long,
+)
+
 /** How someone felt some days after a session day: usually the next day only. A null [answer] means it was skipped. */
 @Entity(tableName = "next_day_check", primaryKeys = ["profileId", "sessionDate", "dayAfter"])
 @Serializable

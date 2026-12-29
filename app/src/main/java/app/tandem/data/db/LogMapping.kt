@@ -6,6 +6,7 @@ import app.tandem.core.checkin.CheckIn
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
+import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.LogData
 import app.tandem.core.log.RoundLine
 import app.tandem.core.log.SessionRecord
@@ -116,6 +117,10 @@ object LogMapping {
 
     fun checkUp(row: CheckUpEntity) =
         CheckUpResult(row.date, row.moveId, row.movesAlone, row.movesTogether, row.recallAlone, row.recallTogether, row.savedAt)
+
+    fun activityRow(a: ActivityRecord, profileId: Long) = ActivityEntity(a.id, profileId, a.date, a.what, a.minutes, a.rating?.name, a.savedAtMillis)
+
+    fun activity(row: ActivityEntity) = ActivityRecord(row.id, row.date, row.what, row.minutes, enumOrNull<Rating>(row.rating), row.savedAt)
 
     fun afterDays(rows: List<NextDayEntity>): List<AfterAnswer> = rows.map { AfterAnswer(it.sessionDate, it.dayAfter, enumOrNull<Afterward>(it.answer)) }
 

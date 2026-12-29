@@ -2,6 +2,7 @@ package app.tandem.data
 
 import androidx.room.withTransaction
 import app.tandem.core.moves.CustomMoves
+import app.tandem.data.db.ActivityEntity
 import app.tandem.data.db.CheckInEntity
 import app.tandem.data.db.CheckUpEntity
 import app.tandem.data.db.CustomMoveEntity
@@ -37,6 +38,7 @@ data class Backup(
     val stops: List<StopEventEntity> = emptyList(),
     val nextDays: List<NextDayEntity> = emptyList(),
     val checkUps: List<CheckUpEntity> = emptyList(),
+    val activities: List<ActivityEntity> = emptyList(),
     val program: ProgramEntity? = null,
 ) {
     /** "14 sessions, 10 check-ins and 1 saved game", or null when there is nothing but settings. */
@@ -44,6 +46,7 @@ data class Backup(
         fun n(count: Int, one: String, many: String) = if (count == 0) null else "$count ${if (count == 1) one else many}"
         val parts = listOfNotNull(
             n(sessions.size, "session", "sessions"),
+            n(activities.size, "activity", "activities"),
             n(checkIns.size, "check-in", "check-ins"),
             n(checkUps.size, "check-up", "check-ups"),
             n(savedGames.size, "saved game", "saved games"),
@@ -88,6 +91,7 @@ class Backups(private val db: TandemDatabase) {
             stops = d.stops(profileId),
             nextDays = d.nextDays(profileId),
             checkUps = d.checkUps(profileId),
+            activities = d.activities(profileId),
             program = db.programs().get(profileId),
         )
     }
@@ -124,6 +128,7 @@ class Backups(private val db: TandemDatabase) {
         db.log().insertStops(b.stops.map { it.copy(id = 0, profileId = profileId, sessionId = it.sessionId?.let(sessionIds::get)) })
         b.nextDays.forEach { db.nextDay().put(it.copy(profileId = profileId)) }
         b.checkUps.forEach { db.checkUps().insert(it.copy(id = 0, profileId = profileId, moveId = moved(it.moveId))) }
+        b.activities.forEach { db.activities().put(it.copy(id = 0, profileId = profileId)) }
 
         if (!hasLockedProgram(profileId)) {
             db.erase().program(profileId)

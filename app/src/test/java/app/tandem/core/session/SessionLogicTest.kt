@@ -217,24 +217,61 @@ class SessionEngineTest {
     }
 
     @Test
-    fun aCueGoalIsReachedButNeverStopsTheSession() {
-        val e = engine(SessionPlan(Game.COLORED_SHAPES, repsChallenge = false, goal = SessionGoal.Cues(10)))
+    fun tenCuesAreTenCuesInOneGo() {
+        val plan = SessionPlan(Game.COLORED_SHAPES, repsChallenge = false).picked(SessionGoal.Cues(10))
+        assertEquals("10 cues", plan.lengthWords)
+        val e = engine(plan)
         e.skipCue(); e.advance()
-        repeat(7) { e.finishCue() }
-        e.ready()
-        repeat(2) { e.finishCue() }
-        assertFalse("a skipped cue is not one of the ten", e.cueGoalMet)
+        repeat(8) { i ->
+            assertEquals("Cue ${i + 2} of 10", plan.cueWords(e.state.round, e.state.cueIndex))
+            e.finishCue()
+        }
+        assertEquals("no rest on the way", Phase.CUE, e.state.phase)
         e.finishCue()
-        assertTrue(e.cueGoalMet)
-        assertEquals("the next cue still comes", Phase.CUE, e.state.phase)
+        assertEquals(Phase.DONE, e.state.phase)
+        assertTrue("a skipped cue is let go, not added on", e.state.goalMet)
+        assertFalse(e.state.stoppedEarly)
+        assertEquals(9, e.cuesDone)
+    }
+
+    /** Every number, game, day and program: exactly that many cues, and never longer without a rest than was set. */
+    @Test
+    fun aPickedNumberIsAlwaysTheWholeSession() {
+        val days = listOf(null to null, Energy.LOW to Fog.A_BIT, Energy.LOW to Fog.FOGGY)
+        for (game in Game.entries) for (beat in listOf(null, 4)) for ((energy, fog) in days) for (most in listOf(null, 2)) for (n in SessionGoal.CUE_RANGE) {
+            val length = if (game == Game.COUNT_RECALL || game == Game.SEQUENCE) 3 else 0
+            val day = DayAdjuster.adjust(SessionPlan(game, repsChallenge = false, listLength = length, beatSec = beat).sized(), energy, fog).plan.copy(mostRounds = most)
+            val p = day.picked(SessionGoal.Cues(n))
+            val what = "$game $beat $energy $fog $most $n"
+            val expected = if (most == null) n else minOf(n, most * day.cuesPerRound)
+            assertEquals(what, expected, p.totalCues)
+            assertTrue(what, most == null || p.rounds <= most)
+            assertTrue(what, p.stretches!!.all { it >= 1 })
+            val longest = if (day.onABeat || day.restLongerOnPurpose || game == Game.COUNT_RECALL) day.cuesPerRound else day.cuesPerRound * 3 / 2
+            assertTrue("$what ${p.stretches}", p.stretches!!.all { it <= longest })
+            val numbers = (1..p.rounds).flatMap { r -> (1..p.cuesIn(r)).map { p.cueWords(r, it) } }
+            assertEquals(what, (1..expected).map { "Cue $it of $expected" }, numbers)
+        }
+    }
+
+    @Test
+    fun aLongerPickHasRestsAndStillEndsAtItsNumber() {
+        val plan = SessionPlan(Game.COLORS, repsChallenge = false).picked(SessionGoal.Cues(20))
+        assertEquals(listOf(7, 7, 6), plan.stretches)
+        val e = engine(plan)
+        var rests = 0
+        var cues = 0
+        while (e.state.phase != Phase.DONE) if (e.state.phase == Phase.REST) { rests++; e.ready() } else { cues++; e.finishCue() }
+        assertEquals(2, rests)
+        assertEquals(20, cues)
+        assertEquals("a time has no number to count to", "Cue 9", plan.copy(stretches = null).picked(SessionGoal.Minutes(5)).cueWords(2, 1))
     }
 
     @Test
     fun endingAtTheGoalIsNotStoppingEarly() {
-        val cues = engine(SessionPlan(Game.COLORED_SHAPES, repsChallenge = false, goal = SessionGoal.Cues(10)))
-        repeat(8) { cues.finishCue() }
-        cues.ready()
-        repeat(2) { cues.finishCue() }
+        val cues = engine(SessionPlan(Game.COLORED_SHAPES, repsChallenge = false).picked(SessionGoal.Cues(10)))
+        repeat(9) { cues.finishCue() }
+        cues.confirmRep()
         cues.stop()
         assertFalse(cues.state.stoppedEarly)
         assertTrue(cues.state.goalMet)
@@ -249,7 +286,7 @@ class SessionEngineTest {
 
     @Test
     fun stoppingBeforeTheGoalOrFeelingWorseIsStillRecorded() {
-        val plan = SessionPlan(Game.COLORED_SHAPES, repsChallenge = false, goal = SessionGoal.Cues(10))
+        val plan = SessionPlan(Game.COLORED_SHAPES, repsChallenge = false).picked(SessionGoal.Cues(10))
         val short = engine(plan)
         short.finishCue()
         short.stop()
@@ -270,7 +307,6 @@ class SessionEngineTest {
         assertEquals("any number up to a whole session", usual.rounds * usual.cuesPerRound, SessionGoal.CUE_RANGE.last)
         assertTrue(SessionGoal.CUES_START in SessionGoal.CUE_RANGE && SessionGoal.MINUTES_START in SessionGoal.MINUTE_RANGE)
         assertEquals("1 cue", SessionGoal.Cues(1).words)
-        assertEquals("That's your 13 cues. End here, or keep going if you like.", SessionGoal.Cues(13).note)
     }
 }
 

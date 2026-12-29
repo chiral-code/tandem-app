@@ -124,7 +124,7 @@ class ProtectEnergyUiTest : UiTestBase() {
     fun theSessionEndsByItselfAndOffersNothingHarder() {
         launch { protecting(it).copy(game = Game.COLORS, paceSec = 1, protectMinutes = 1) }
         startGameFromHome()
-        assertTrue("the rounds aren't counted down", exists("Round 1 \u00b7 ", substring = true) && !exists("Round 1 of", substring = true))
+        assertTrue("there is no number to reach", exists("Cue 1") && !exists("Cue 1 of", substring = true))
         val end = System.currentTimeMillis() + 110_000
         while (System.currentTimeMillis() < end && !exists("Session done")) {
             if (exists("I'm ready")) runCatching { tap("I'm ready") }

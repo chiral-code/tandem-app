@@ -44,6 +44,7 @@ import app.tandem.core.program.ProgramLimits
 import app.tandem.core.progress.CheckUp
 import app.tandem.ui.progress.CheckUpScreen
 import app.tandem.ui.progress.CheckUpViewModel
+import app.tandem.core.session.SessionGoal
 import app.tandem.core.session.Suggestion
 import app.tandem.data.CountBy
 import app.tandem.data.GentleSteps
@@ -62,6 +63,7 @@ import app.tandem.ui.screens.LibraryScreen
 import app.tandem.data.GameLink
 import app.tandem.ui.screens.LoadedGameScreen
 import app.tandem.ui.screens.LoadedTitleScreen
+import app.tandem.ui.screens.ActivityScreen
 import app.tandem.ui.screens.LogScreen
 import app.tandem.ui.screens.SettingsScreen
 import app.tandem.ui.screens.SetupColorsScreen
@@ -94,6 +96,7 @@ private object Routes {
     const val BEFORE_START = "before_start"
     const val MOVES = "moves"
     const val LOG = "log"
+    const val ACTIVITY = "activity/{id}"
     const val SETTINGS = "settings"
     const val CREDITS = "credits"
     const val CUE_TOUR = "cue_tour"
@@ -115,7 +118,7 @@ private object Routes {
     /** Screens a loaded game never interrupts. */
     val NOT_NOW = setOf(
         WELCOME, SETUP_FONT, SETUP_LEVEL, SETUP_ENERGY, SETUP_MOVE, SETUP_COLORS, PRIVACY, SAVE_COPY, BRING_BACK,
-        CLINIC, CHECK_UP, SESSION, SUMMARY,
+        CLINIC, CHECK_UP, SESSION, SUMMARY, ACTIVITY,
     )
 }
 
@@ -301,10 +304,10 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                 )
             }
             composable(Routes.BEFORE_START) {
-                val goal by app.todayGoal.collectAsStateWithLifecycle()
+                val minutes by app.todayMinutes.collectAsStateWithLifecycle()
                 BeforeStartScreen(
                     log = log,
-                    goal = goal,
+                    goal = minutes ?: SessionGoal.cues(s.cues),
                     onArriving = app::saveArriving,
                     onGoal = app::setTodayGoal,
                     onContinue = {
@@ -335,7 +338,17 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     profileCode = app.reportCode.collectAsStateWithLifecycle().value,
                     moveNames = moves.associate { it.id to it.name },
                     protecting = s.protectEnergy,
+                    onActivity = { id -> nav.navigate("activity/$id") { launchSingleTop = true } },
                 )
+            }
+            composable(Routes.ACTIVITY) { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull() ?: 0
+                val existing = log.activities.firstOrNull { it.id == id }
+                // When Android reopens the app here, the log takes a moment to arrive.
+                if (id == 0L || existing != null) ActivityScreen(
+                    existing, log.activities,
+                    onSave = app::saveActivity, onDelete = app::deleteActivity, onBack = { nav.popBackStack() },
+                ) else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize())
             }
             composable(Routes.CHECK_UP) {
                 val limits = LocalLimits.current
@@ -422,7 +435,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                         l,
                         onStart = {
                             l.game?.let { g ->
-                                app.play(g.setup) {
+                                app.playLoaded(g.setup) {
                                     askedBeforeStart = false
                                     playingLoaded = true
                                     nav.navigate(Routes.BEFORE_START)
@@ -442,6 +455,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                         onBack = { nav.popBackStack() },
                         savedGames = savedGames,
                         onSaveGame = app::saveGame,
+                        byTime = app.todayMinutes.collectAsStateWithLifecycle().value != null || s.protectEnergy,
                     )
                 }
             }
@@ -575,7 +589,7 @@ private fun startSession(
     micGranted: Boolean,
 ) {
     val now = app.settings.value ?: s
-    val plan = (app.sessionPlan ?: app.usualPlan(now)).let { it.copy(goal = if (it.protectEnergy) null else app.goalForToday()) }
+    val plan = (app.sessionPlan ?: app.usualPlan(now)).picked(app.goalForToday())
     session.start(plan, now, moves, micGranted)
 }
 

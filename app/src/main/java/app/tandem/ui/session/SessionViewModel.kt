@@ -68,7 +68,7 @@ data class SessionUi(
     val moves: List<ShownMove> = emptyList(),
     /** The key that exercise belongs to, for the circle's color in a sequence. */
     val moveKey: KeyColor? = null,
-    /** The picked time or cues are reached. Only a note: the session carries on. */
+    /** The picked time is up. Only a note: the session carries on. */
     val goalReached: Boolean = false,
     val cueAsCard: Boolean = false,
     /** Percent; see [app.tandem.core.session.BrightnessCap]. */
@@ -254,7 +254,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun showGoalNote() {
         if (goalReached) return
         goalReached = true
-        if (cueVoice != CueVoice.SCREEN) engine?.plan?.goal?.let { speak(it.note) }
+        if (cueVoice != CueVoice.SCREEN) (engine?.plan?.goal as? SessionGoal.Minutes)?.let { speak(it.note) }
     }
 
     /** "Keep going": hides the note for the rest of the session. */
@@ -355,7 +355,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    /** Start the first round after the pairs. */
+    /** Start the first cue after the pairs. */
     fun begin() {
         val e = engine ?: return
         e.begin()
@@ -413,7 +413,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             Phase.RECALL -> askRecall()
             Phase.REST -> if (capReached) endForCap() else {
-                if (e.plan.onABeat && (timeUp || e.cueGoalMet)) showGoalNote()
+                if (e.plan.onABeat && timeUp) showGoalNote()
                 startRestClock()
             }
             else -> publish(0)
@@ -577,7 +577,6 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         holdJob?.cancel()
         // The next step of a sequence is a new thing to recall.
         if (game == Game.SEQUENCE && e.state.phase == Phase.CUE) revealed = false
-        if (e.cueGoalMet && !e.onLastCue) showGoalNote()
         // No rest: straight on, in one fade. A spoken line still gets to finish first.
         if (e.state.phase == Phase.PAUSE && e.plan.pauseBetweenCuesSec == 0 && e.nextIsCue && !speaking) {
             // A quick second tap would otherwise mark a cue done that nobody has seen yet.

@@ -38,7 +38,7 @@ It's for people rebuilding those skills after a brain injury, concussion or stro
 
 1. **Pair up.** Choose an exercise for each cue. A blue square might mean *march in place*.
 2. **See it, do it.** A cue fades in. Remember its exercise, do it, and tap the circle.
-3. **Rest.** The next round waits until you're ready.
+3. **Rest.** The next cue waits until you're ready.
 
 Forgot one? The answer is always one tap away.
 
@@ -55,7 +55,7 @@ Forgot one? The answer is always one tap away.
   </tr>
   <tr>
     <td align="center"><img src="docs/images/icon-log.svg" width="52" alt="Log icon"></td>
-    <td><b>Log</b><br>A private calendar, and a report you can share with your care team.</td>
+    <td><b>Log</b><br>A private calendar, a place to note things like gardening, and a report you can share with your care team.</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/icon-settings.svg" width="52" alt="Settings icon"></td>

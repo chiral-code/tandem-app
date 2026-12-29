@@ -139,13 +139,15 @@ fun LoadedGameScreen(
     onBack: () -> Unit,
     savedGames: List<SavedGame> = emptyList(),
     onSaveGame: (String, GameSetup) -> Unit = { _, _ -> },
+    /** Today goes by a time, so the number of cues is left out of the story. */
+    byTime: Boolean = false,
 ) {
     val designed = loaded.game ?: return
     val limits = LocalLimits.current
     val setup = GameSetup.from(settings)
     // What loading it gives this person: their program and Protect my energy can only make it gentler.
     val asLoaded = GameSetup.from(limits.apply(designed.setup.applyTo(settings)))
-    val untouched = asLoaded.matches(setup)
+    val untouched = asLoaded.same(setup)
     val seated = settings.position == Position.SEATED
     val ready = settings.readyToPlay()
     var open by rememberSaveable { mutableStateOf<Fold?>(null) }
@@ -175,9 +177,9 @@ fun LoadedGameScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Note("Tap any underlined words to change them, or leave it just as it is.")
-        if (!asLoaded.matches(designed.setup)) Note("It\u2019s a little gentler than it was made, to fit your program or Protect my energy.")
+        if (!asLoaded.matches(designed.setup) || (asLoaded.cues ?: 0) < (designed.setup.cues ?: 0)) Note("It\u2019s a little gentler than it was made, to fit your program or Protect my energy.")
 
-        val lines = GameStory.tell(setup, seated) { id -> moves[id]?.let { ShownMove.of(it, settings.position).spoken } } +
+        val lines = GameStory.tell(if (byTime) setup.copy(cues = null) else setup, seated) { id -> moves[id]?.let { ShownMove.of(it, settings.position).spoken } } +
             GameStory.moving(seated, settings.countBy == CountBy.VOICE)
         val slots = Slots.build(setup.pairs)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
@@ -193,6 +195,7 @@ fun LoadedGameScreen(
                         when (choice) {
                             StoryChoice.EXERCISE -> onPickMove(slot)
                             StoryChoice.OWN -> open = Fold.OWN
+                            StoryChoice.CUES -> open = Fold.CUES
                             StoryChoice.PAIRS -> open = Fold.PAIRS
                             StoryChoice.LOOK -> open = Fold.LOOK
                             StoryChoice.VOICE -> open = Fold.VOICE

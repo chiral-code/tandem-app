@@ -2,6 +2,7 @@ package app.tandem.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -41,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import app.tandem.core.checkin.DayShape
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Fog
+import app.tandem.core.log.Activities
+import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.LogData
 import app.tandem.core.log.LogStats
 import app.tandem.core.log.CareReport
@@ -72,6 +78,8 @@ fun LogScreen(
     moveNames: Map<String, String> = emptyMap(),
     /** "Protect my energy" is on, so the days someone felt worse are marked as well. */
     protecting: Boolean = false,
+    /** Opens the page for an activity: a new one for 0, or the one with that id. */
+    onActivity: (Long) -> Unit = {},
 ) {
     var parts by rememberSaveable { mutableStateOf(ReportPart.entries.map { it.name }) }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -84,6 +92,7 @@ fun LogScreen(
     var range by rememberSaveable { mutableStateOf(ReportRange.THIS_MONTH) }
 
     Page(title = "My check-ins", subtitle = "Private to you, kept on this phone.") {
+        app.tandem.ui.components.PrimaryButton("Add an activity", { onActivity(0) })
         app.tandem.ui.components.SecondaryButton("Share with my care team", { askShare = true })
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { monthText = month.minusMonths(1).toString() }) {
@@ -116,8 +125,11 @@ fun LogScreen(
             Legend({ MarkLetter("E") }, "Session ended early")
             Legend({ MarkLetter("W") }, if (protecting) "Session you felt worse after" else "Worse than usual the day after")
             if (protecting) Legend({ MarkLetter("F") }, "Day you felt worse")
+            if (data.activities.isNotEmpty()) Legend({ MarkLetter("A") }, "Activity you added")
         }
         Note("Blank days had no check-in. That's fine.")
+
+        ActivityList(Activities.inMonth(month, data.activities), onActivity)
 
         SectionTitle("Counts")
         SoftCard {
@@ -146,11 +158,12 @@ fun LogScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "Makes a PDF of what you tick below. It is health information, and it has no name in it. You pick who gets it.",
+                        "Makes a PDF of what you tick below. It is health information, and Tandem puts no name in it. You pick who gets it.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     ReportPart.entries.forEach { p ->
-                        app.tandem.ui.components.CheckCard(p.title, p.name in parts, { parts = if (p.name in parts) parts - p.name else parts + p.name })
+                        app.tandem.ui.components.CheckCard(p.title, p.name in parts, { parts = if (p.name in parts) parts - p.name else parts + p.name },
+                            detail = "In your own words, so check them for names first.".takeIf { p == ReportPart.ACTIVITIES && data.activities.isNotEmpty() })
                     }
                     Text("From when", style = MaterialTheme.typography.titleMedium)
                     ReportRange.entries.forEach { r ->
@@ -183,6 +196,38 @@ fun LogScreen(
         )
     }
 }
+
+/** What they added this month, newest first. Tapping one opens it to change or delete. */
+@Composable
+private fun ActivityList(all: List<ActivityRecord>, onOpen: (Long) -> Unit) {
+    if (all.isEmpty()) return
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val today = java.time.LocalDate.now()
+    SectionTitle("Activities you added")
+    SoftCard {
+        (if (showAll) all else all.take(FIRST_FEW)).forEachIndexed { i, a ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = "Change or delete") { onOpen(a.id) }
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(a.what, style = MaterialTheme.typography.titleMedium)
+                    Text(Activities.line(a, today), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.Outlined.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (all.size > FIRST_FEW) androidx.compose.material3.TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Show all ${all.size}") }
+    }
+}
+
+private const val FIRST_FEW = 5
 
 @Composable
 private fun Count(value: Int, one: String, many: String, modifier: Modifier) {
@@ -233,8 +278,8 @@ private fun CountBar(label: String, count: Int, total: Int, color: Color) {
 private fun MarkLetter(letter: String) =
     Text(letter, style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
 
-/** Quiet marks on a day: a session that ended early, one followed by feeling worse, or the day that was. */
-data class DayMarks(val endedEarly: Boolean = false, val worseAfter: Boolean = false, val feltWorse: Boolean = false)
+/** Quiet marks on a day: a session that ended early, one followed by feeling worse, the day that was, or an activity they added. */
+data class DayMarks(val endedEarly: Boolean = false, val worseAfter: Boolean = false, val feltWorse: Boolean = false, val activity: Boolean = false)
 
 internal fun marksFor(month: YearMonth, data: LogData, protecting: Boolean = false): Map<Int, DayMarks> {
     fun days(dates: Collection<String>) = dates.mapNotNull { d -> runCatching { java.time.LocalDate.parse(d) }.getOrNull() }
@@ -242,7 +287,8 @@ internal fun marksFor(month: YearMonth, data: LogData, protecting: Boolean = fal
     val early = days(data.sessions.filter { it.stoppedEarly }.map { it.date })
     val worse = days(data.afterwards.filterValues { it == app.tandem.core.checkin.Afterward.WORSE }.keys)
     val felt = if (!protecting) emptySet() else days(data.afterDays.filter { it.answer == app.tandem.core.checkin.Afterward.WORSE }.mapNotNull { it.day?.toString() })
-    return (early + worse + felt).associateWith { DayMarks(it in early, it in worse, it in felt) }
+    val active = days(data.activities.map { it.date })
+    return (early + worse + felt + active).associateWith { DayMarks(it in early, it in worse, it in felt, it in active) }
 }
 
 /** The month at a glance: each day's energy shape, plus a small diamond on a foggy day. Used on Home too. */
@@ -281,6 +327,7 @@ fun MonthCalendar(month: YearMonth, days: Map<Int, Pair<Energy?, Fog?>>, outline
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayCell(month: YearMonth, day: Int, entry: Pair<Energy?, Fog?>?, outline: Color, marks: DayMarks) {
     val energy = entry?.first
@@ -295,6 +342,7 @@ private fun DayCell(month: YearMonth, day: Int, entry: Pair<Energy?, Fog?>?, out
         if (marks.endedEarly) append(", a session ended early")
         if (marks.worseAfter) append(", worse than usual in the days after")
         if (marks.feltWorse) append(", a day you felt worse")
+        if (marks.activity) append(", an activity you added")
     }
     Column(
         Modifier
@@ -312,10 +360,11 @@ private fun DayCell(month: YearMonth, day: Int, entry: Pair<Energy?, Fog?>?, out
             if (fog == Fog.FOGGY) DayGlyph(DayShape.DIAMOND, Palette.Lavender, outline, size = 10.dp)
             if (energy == null && fog != Fog.FOGGY) Spacer(Modifier.size(14.dp))
         }
-        if (marks != DayMarks()) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (marks != DayMarks()) FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
             if (marks.endedEarly) MarkLetter("E")
             if (marks.worseAfter) MarkLetter("W")
             if (marks.feltWorse) MarkLetter("F")
+            if (marks.activity) MarkLetter("A")
         }
     }
 }

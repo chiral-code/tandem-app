@@ -53,6 +53,7 @@ class GameCodeTest {
             cueVoice = CueVoice.entries.random(r), cueLook = CueLook.entries.random(r),
             paceSec = r.nextInt(0, 9), cuesMove = CuesMove.entries.random(r), beatSec = r.nextInt(2, 9), roundSec = r.nextInt(4, 25) * 5,
             recallGames = Game.entries.filter { r.nextBoolean() }.toSet(),
+            cues = if (r.nextInt(4) == 0) null else r.nextInt(1, 41),
         ),
     )
 
@@ -63,7 +64,7 @@ class GameCodeTest {
             val g = DesignedGame("Morning ${it % 9}", any(r))
             val back = GameCode.decode(GameCode.encode(g))!!
             assertEquals(g.name, back.name)
-            assertTrue(back.setup.matches(g.setup))
+            assertTrue(back.setup.same(g.setup))
             assertTrue(GameStory.tell(back.setup) { m -> m }.size >= 5)
         }
     }
@@ -83,7 +84,7 @@ class GameCodeTest {
         val g = GameCode.decode(
             code(
                 """{"name":"  Too\\n long ${"x".repeat(90)}","setup":{"game":"SEQUENCE","gameOptions":{"pairs":99,"sequenceLength":50,"spots":["${"y".repeat(400)}"]},
-                "moves":["custom_9","jump_off_roof"],"pairHints":true,"shufflePairs":false,"repsChallenge":false,"cueVoice":"SCREEN","paceSec":-3,"reps":[900],"beatSec":0,"cuesMove":"ON_A_BEAT","roundSec":99999}}""",
+                "moves":["custom_9","jump_off_roof"],"pairHints":true,"shufflePairs":false,"repsChallenge":false,"cueVoice":"SCREEN","paceSec":-3,"reps":[900],"beatSec":0,"cues":5000,"cuesMove":"ON_A_BEAT","roundSec":99999}}""",
             ),
         )!!
         assertTrue(g.name.length <= SavedGames.NAME_MAX)
@@ -94,6 +95,7 @@ class GameCodeTest {
         assertEquals(0, g.setup.paceSec)
         assertEquals(2, g.setup.beatSec)
         assertEquals(120, g.setup.roundSec)
+        assertEquals(40, g.setup.cues)
         assertNull(GameCode.decode(code("{}")))
         assertNull(GameCode.decode(code("""{"setup":{"game":"NO_SUCH_GAME"}}""")))
     }
@@ -147,6 +149,22 @@ class GameCodeTest {
                 assertTrue(choices.containsAll(setOf(StoryChoice.EXERCISE, StoryChoice.VOICE, StoryChoice.PACE, StoryChoice.EXTRAS)))
             }
         }
+    }
+
+    @Test
+    fun aGameBringsItsNumberOfCuesAndAnOlderOneLeavesYours() {
+        val ten = GameSetup.from(Settings(cues = 10))
+        assertEquals(10, ten.applyTo(Settings(cues = 25)).cues)
+        assertEquals(25, ten.copy(cues = null).applyTo(Settings(cues = 25)).cues)
+        assertTrue("a shorter day is still the same game", ten.matches(ten.copy(cues = 4)) && !ten.same(ten.copy(cues = 4)))
+        fun said(s: GameSetup) = GameStory.tell(s, moveName = ::nameOf).map { it.text }
+        assertTrue("The game is 10 cues long." in said(ten))
+        assertTrue("The game is 1 cue long." in said(ten.copy(cues = 1)))
+        assertTrue(said(ten.copy(cues = null)).none { "long" in it })
+        // A program that allows one round holds it to what will really come.
+        assertEquals(8, ProgramLimits(maxRounds = 1).apply(Settings(cues = 10)).cues)
+        assertEquals(10, ProgramLimits(maxRounds = 2).apply(Settings(cues = 10)).cues)
+        assertNull(ProgramLimits(maxRounds = 1).apply(Settings()).cues)
     }
 
     @Test

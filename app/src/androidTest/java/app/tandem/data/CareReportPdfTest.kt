@@ -13,6 +13,7 @@ import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
 import app.tandem.core.game.Game
+import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.CareReport
 import app.tandem.core.log.LogData
 import app.tandem.core.log.ReportPart
@@ -47,6 +48,10 @@ class CareReportPdfTest {
             CheckUpResult("2026-11-20", "march", 41, 34, 10 / 12.0, 8 / 12.0, 3), CheckUpResult("2026-12-21", "march", 42, 37, 10 / 12.0, 9 / 12.0, 4),
         ),
         afterwards = mapOf("2026-12-16" to Afterward.WORSE),
+        activities = listOf(
+            ActivityRecord(1, "2026-12-14", "Gardening", 75, Rating.TOO_MUCH, 1), ActivityRecord(2, "2026-12-19", "Roll or walk", 20, Rating.EASY, 2),
+            ActivityRecord(3, "2026-12-22", "Planting bulbs and sweeping the front path after the rain", null, null, 3),
+        ),
     )
 
     private fun pages(report: CareReport, name: String): List<Bitmap> {

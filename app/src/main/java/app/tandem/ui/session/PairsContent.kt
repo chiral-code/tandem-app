@@ -69,7 +69,7 @@ internal fun PairsContent(
     stop: @Composable () -> Unit,
     onStart: () -> Unit,
 ) {
-    val round = ui.plan.roundWords(ui.state.round)
+    val length = ui.plan.lengthWords
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
     // Where each pair's row ends in the list, to say how many are still below.
@@ -130,7 +130,7 @@ internal fun PairsContent(
 
     if (!landscape) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TopLine(round, trailing = "Take your time")
+            TopLine(length, trailing = "Take your time")
             note()
             Column(
                 Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }.verticalScroll(scroll),
@@ -154,7 +154,7 @@ internal fun PairsContent(
                 ) { list() }
             },
             right = {
-                TopLine(round, trailing = "Take your time")
+                TopLine(length, trailing = "Take your time")
                 note()
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),

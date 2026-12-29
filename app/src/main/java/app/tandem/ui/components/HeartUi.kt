@@ -103,7 +103,7 @@ fun HeartPanel(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
     } else {
         SecondaryButton("Disconnect", { HeartSensor.disconnect() })
     }
-    Note("The connection is straight from the sensor to this phone. The log keeps the highest reading of each round, and nothing about the sensor.")
+    Note("The connection is straight from the sensor to this phone. The log keeps the highest reading before each rest, and nothing about the sensor.")
 }
 
 /** What the folded Settings row says. */

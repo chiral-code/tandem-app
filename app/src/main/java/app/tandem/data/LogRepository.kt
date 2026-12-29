@@ -2,6 +2,8 @@ package app.tandem.data
 
 import android.content.Context
 import app.tandem.core.checkin.CheckIn
+import app.tandem.core.log.Activities
+import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.LogData
 import app.tandem.core.log.SessionRecord
 import app.tandem.core.progress.CheckUpResult
@@ -38,6 +40,8 @@ class LogRepository(context: Context) {
                 log.copy(checkUps = rows.map(LogMapping::checkUp))
             }.combine(s.db.nextDay().observe(id)) { log, rows ->
                 log.copy(afterwards = LogMapping.afterwards(rows), afterDays = LogMapping.afterDays(rows).filter { it.answer != null })
+            }.combine(s.db.activities().observe(id)) { log, rows ->
+                log.copy(activities = rows.map(LogMapping::activity))
             }.onStart { emit(LogData()) } // nobody ever sees the last person's log while the next one loads
         }.flowOn(Dispatchers.Default).collect { _data.value = it }
     }
@@ -52,6 +56,18 @@ class LogRepository(context: Context) {
     suspend fun addCheckUp(r: CheckUpResult) {
         val s = StorageProvider.get(context)
         if (s.db.checkUps().count(s.profileId, r.savedAtMillis) == 0) s.db.checkUps().insert(LogMapping.checkUpRow(r, s.profileId))
+    }
+
+    /** Adds an activity, or changes the one with the same id. Nothing is saved when it has no words. */
+    suspend fun saveActivity(a: ActivityRecord) {
+        val ok = Activities.clean(a) ?: return
+        val s = StorageProvider.get(context)
+        s.db.activities().put(LogMapping.activityRow(ok, s.profileId))
+    }
+
+    suspend fun deleteActivity(id: Long) {
+        val s = StorageProvider.get(context)
+        s.db.activities().delete(s.profileId, id)
     }
 
     /** Adds a session, or replaces the one with the same id (savedAtMillis). */

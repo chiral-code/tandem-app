@@ -54,7 +54,7 @@ class AppIconDeviceTest : UiTestBase() {
         startGameFromHome()
         val before = icons()
         leaveAndReturn()
-        waitFor("Cue 1 of 8", substring = true)
+        waitFor("Cue 1 of 40", substring = true)
         assertEquals("not during a session", before, icons())
         tap("Stop"); tap("End session")
         waitFor("Done")

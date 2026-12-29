@@ -96,7 +96,7 @@ fun SessionScreen(vm: SessionViewModel, onFinished: () -> Unit) {
             Phase.REST -> RestContent(ui, landscape, note, stop, onReady = vm::ready)
             Phase.RECALL -> ui.recall?.let { card ->
                 RecallContent(
-                    card, ui.plan.roundWords(ui.state.round), ui.colorBlind, landscape, stop,
+                    card, ui.plan.cueWords(ui.state.round, ui.state.cueIndex), ui.colorBlind, landscape, stop,
                     onPick = vm::pickRecall, onUndo = vm::undoRecall, onShow = vm::showRecall, onContinue = vm::finishRecall,
                 )
             }
@@ -145,7 +145,7 @@ private fun RestContent(
     onReady: () -> Unit,
 ) {
     val left = (ui.plan.minRestSec - ui.restSeconds).coerceAtLeast(0)
-    val where = "${ui.plan.roundWords(ui.state.round)} done"
+    val where = ui.plan.cueWords(ui.state.round, ui.state.cueIndex)
     val words: @Composable () -> Unit = {
         Text(
             "Rest. Start when you are ready.",
@@ -184,7 +184,7 @@ private fun RestContent(
             Text(DayAdjuster.formatClock(ui.restSeconds), color = Palette.CueInk, style = MaterialTheme.typography.displayLarge)
         }
         Text(
-            "Minimum rest ${DayAdjuster.formatClock(ui.plan.minRestSec)}. The next round waits for you.",
+            "Minimum rest ${DayAdjuster.formatClock(ui.plan.minRestSec)}. The next cue waits for you.",
             color = Palette.MoonSoft,
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,

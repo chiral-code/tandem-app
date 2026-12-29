@@ -93,7 +93,7 @@ internal fun CueContent(
 
     val top: @Composable () -> Unit = {
         TopLine(
-            "${ui.plan.roundWords(ui.state.round)} \u00b7 Cue ${ui.state.cueIndex} of ${ui.plan.cuesPerRound}",
+            ui.plan.cueWords(ui.state.round, ui.state.cueIndex),
             onSkip = onSkip,
             skipEnabled = !paused,
         )
@@ -211,7 +211,7 @@ private fun sceneFor(ui: SessionUi, d: GameDisplay, voiceOnly: Boolean, art: Map
 
 /** Said once a cue is done, or let go: what comes next, so nobody is left waiting for a cue that isn't coming. */
 private fun betweenWords(ui: SessionUi): String = when {
-    ui.state.cueIndex < ui.plan.cuesPerRound -> "Nice. Next cue soon."
+    ui.state.cueIndex < ui.plan.cuesIn(ui.state.round) -> "Nice. Next cue soon."
     ui.state.round < ui.plan.rounds -> "Nice. Time to rest."
     else -> "Nice. That was the last one."
 }

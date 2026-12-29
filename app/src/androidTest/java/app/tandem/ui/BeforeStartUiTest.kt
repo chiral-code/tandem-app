@@ -90,6 +90,9 @@ class BeforeStartUiTest : UiTestBase() {
     fun oneNumberMinutesOrCues() {
         launch { ready(it).copy(askToSaveGames = false, paceSec = 1) }
         tap("Start"); tap("Skip this one"); tap("Skip this one")
+        // A number of cues is offered first.
+        waitFor("cues")
+        tap("Minutes")
         waitFor("minutes")
         assertTrue(exists("10"))
         press("One minute less", 9)
@@ -112,7 +115,7 @@ class BeforeStartUiTest : UiTestBase() {
         tap("Cues")
         back(); tap("Skip this one")
         waitFor("$held")
-        // And the session says so when that many are done.
+        // And the session is that many cues, then it ends.
         press("One cue fewer", held - 2)
         waitFor("2")
         tap("Continue"); tap("Next"); tap("Start the game")
@@ -122,7 +125,8 @@ class BeforeStartUiTest : UiTestBase() {
             rule.waitUntil(15_000) { circleShows() && !betweenCues() }
             tapCircle()
         }
-        waitFor("That's your 2 cues.", substring = true)
+        waitFor("Session done")
+        assertTrue(exists("You picked 2 cues") && exists("2 cues done"))
     }
 
     @Test
@@ -137,7 +141,7 @@ class BeforeStartUiTest : UiTestBase() {
             listOf("Clear", "A bit", "Foggy", "Add a word about today").forEach { node(it).assertIsDisplayed() }
             tap("Skip this one")
             listOf("Minutes", "Cues", "Stop any time. A short session is a whole session.", "No set amount", "Continue").forEach { node(it).assertIsDisplayed() }
-            rule.onNodeWithContentDescription("One minute more").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithContentDescription("One cue more").performScrollTo().assertIsDisplayed()
             back(); back()
         }
     }

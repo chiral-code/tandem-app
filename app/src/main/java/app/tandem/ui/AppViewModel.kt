@@ -14,6 +14,7 @@ import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
 import app.tandem.core.game.Game
+import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.LogData
 import app.tandem.core.log.SessionRecord
 import app.tandem.core.moves.CustomMove
@@ -89,7 +90,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             inUse.first { it?.profileId == id }
             _today.value = null
             sessionPlan = null
-            _todayGoal.value = null
+            _todayMinutes.value = null
+            amountDate = null
             then()
         }
     }
@@ -99,7 +101,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _today.value = null
             sessionPlan = null
-            _todayGoal.value = null
+            _todayMinutes.value = null
+            amountDate = null
             // The screen follows the database; wait for it, so nobody lands in setup they already did.
             kotlinx.coroutines.withTimeoutOrNull(3_000) { inUse.first { it?.settings?.onboarded == true } }
             then()
@@ -257,13 +260,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Loads a saved game into the settings, then [then] once the settings show it, so the
      * check-in and session that follow use it. The check-in still fits it to the day.
      */
-    fun playSaved(game: SavedGame, then: () -> Unit) = play(game.setup, then)
+    fun playSaved(game: SavedGame, then: () -> Unit) =
+        // An amount already picked today goes before the number the game was saved with.
+        play(if (amountDate == LocalDate.now()) game.setup.copy(cues = null) else game.setup, then)
+
+    /** A game from a QR code or a link. If it has a number of cues, "How much today?" starts there. */
+    fun playLoaded(setup: GameSetup, then: () -> Unit) {
+        if (setup.cues != null) { _todayMinutes.value = null; amountDate = null }
+        play(setup, then)
+    }
 
     fun play(setup: GameSetup, then: () -> Unit) {
         viewModelScope.launch {
             settingsRepo.update { setup.applyTo(it) }
             // Inside a program a saved game may load a little gentler than it was saved.
-            withTimeoutOrNull(2_000) { settings.first { it != null && GameSetup.from(limits.apply(setup.applyTo(it))).matches(GameSetup.from(it)) } }
+            withTimeoutOrNull(2_000) { settings.first { it != null && GameSetup.from(limits.apply(setup.applyTo(it))).same(GameSetup.from(it)) } }
             then()
         }
     }
@@ -280,17 +291,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { logRepo.upsertCheckIn(record) }
     }
 
-    /** "How much today?": a time or a number of cues. Only for today; null means neither. */
-    private val _todayGoal = MutableStateFlow<SessionGoal?>(null)
-    val todayGoal: StateFlow<SessionGoal?> = _todayGoal.asStateFlow()
-    private var goalDate = LocalDate.now()
+    /** "How much today?", when it is a time. Only for today. A number of cues is kept in the settings. */
+    private val _todayMinutes = MutableStateFlow<SessionGoal.Minutes?>(null)
+    val todayMinutes: StateFlow<SessionGoal.Minutes?> = _todayMinutes.asStateFlow()
+
+    /** The day an amount was last picked, or null. */
+    private var amountDate: LocalDate? = null
 
     fun setTodayGoal(goal: SessionGoal?) {
-        goalDate = LocalDate.now()
-        _todayGoal.value = goal
+        amountDate = LocalDate.now()
+        _todayMinutes.value = goal as? SessionGoal.Minutes
+        if (goal !is SessionGoal.Minutes) updateSettings { it.copy(cues = (goal as? SessionGoal.Cues)?.count) }
     }
 
-    fun goalForToday(): SessionGoal? = if (goalDate == LocalDate.now()) _todayGoal.value else null
+    fun goalForToday(): SessionGoal? =
+        _todayMinutes.value?.takeIf { amountDate == LocalDate.now() } ?: SessionGoal.cues(settings.value?.cues)
 
     /** Save a check-in (if anything was picked) and fit today's session to it. Keeps any feeling words from Home. */
     fun checkIn(energy: Energy?, fog: Fog?, save: Boolean = true) {
@@ -326,6 +341,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveCheckUp(r: app.tandem.core.progress.CheckUpResult) {
         viewModelScope.launch { logRepo.addCheckUp(r) }
+    }
+
+    fun saveActivity(a: ActivityRecord) {
+        viewModelScope.launch { logRepo.saveActivity(a) }
+    }
+
+    fun deleteActivity(id: Long) {
+        viewModelScope.launch { logRepo.deleteActivity(id) }
     }
 
     /** This profile's code, for a report, on a device with more than one. */

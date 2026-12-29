@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** Starting level. Gentle bodyweight is everyone's default. */
 enum class MoveLevel(val title: String, val detail: String) {
     GENTLE("Gentle bodyweight", "Default. Slow pace, seated options, no jumping"),
-    BEGINNER("Beginner", "Bodyweight moves, short rounds"),
+    BEGINNER("Beginner", "Bodyweight moves, short games"),
     INTERMEDIATE("Intermediate", "More bodyweight moves"),
     EXPERT("Expert", "The full bodyweight library"),
 }

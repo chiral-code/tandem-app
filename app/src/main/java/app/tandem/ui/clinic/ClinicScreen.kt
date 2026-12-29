@@ -291,7 +291,7 @@ private fun EditProgram(ui: ClinicUi, id: Long, moves: List<Move>, vm: ClinicVie
 
         SectionTitle("Rounds and rest")
         Limit("Least rest between rounds", l.minRestSec, ProgramLimits.REST, 15, 90, { "%d:%02d".format(it / 60, it % 60) }) { v -> set { it.copy(minRestSec = v) } }
-        Limit("Most rounds", l.maxRounds, ProgramLimits.ROUNDS, 1, 3, { if (it == 1) "1 round" else "$it rounds" }) { v -> set { it.copy(maxRounds = v) } }
+        Limit("Most rounds", l.maxRounds, ProgramLimits.ROUNDS, 1, 3, { if (it == 1) "1 round" else "$it rounds" }, "A round is about 8 cues, or the time set on a beat, and then a rest.") { v -> set { it.copy(maxRounds = v) } }
         Limit("Longest round on a beat", l.maxRoundSec, ProgramLimits.ROUND_SEC, 5, 30, { "$it seconds" }) { v -> set { it.copy(maxRoundSec = v) } }
         Limit("Longest session", l.maxSessionMin, ProgramLimits.SESSION_MIN, 5, 15, { "$it minutes" }, "The round in progress is finished first, then the session ends.") { v -> set { it.copy(maxSessionMin = v) } }
         Limit("Sessions planned", l.sessionsPerWeek, ProgramLimits.PER_WEEK, 1, 3, { if (it == 1) "1 a week" else "$it a week" }, "For your report only. The person never sees a count of missed sessions.") { v -> set { it.copy(sessionsPerWeek = v) } }

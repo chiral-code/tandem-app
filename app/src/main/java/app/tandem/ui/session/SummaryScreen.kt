@@ -39,22 +39,18 @@ import app.tandem.ui.components.SecondaryButton
 import app.tandem.ui.components.SectionTitle
 import app.tandem.ui.components.SoftCard
 
-private fun countWord(n: Int): String = when (n) {
-    1 -> "one"; 2 -> "two"; 3 -> "three"; 4 -> "four"; 5 -> "five"; 6 -> "six"
-    else -> n.toString()
-}
+private fun cueCount(n: Int): String = if (n == 1) "1 cue" else "$n cues"
 
 /** One short, warm line about effort. Never about scores, never shaming. */
-fun cheerLine(roundsDone: Int, cuesDone: Int, stoppedEarly: Boolean, feltWorse: Boolean, name: String, goalMet: Boolean = false): String {
+fun cheerLine(cuesDone: Int, stoppedEarly: Boolean, feltWorse: Boolean, name: String, goalMet: Boolean = false): String {
     val hi = if (name.isBlank()) "" else ", ${name.trim()}"
     return when {
         feltWorse -> "Good call to stop there$hi. Rest well."
         cuesDone == 0 -> "You showed up today$hi. That counts."
         goalMet -> "Nice work$hi. You did what you picked for today."
-        stoppedEarly && cuesDone > 0 -> "Good call to stop there$hi. You did $cuesDone ${if (cuesDone == 1) "cue" else "cues"} today."
+        stoppedEarly && cuesDone > 0 -> "Good call to stop there$hi. You did ${cueCount(cuesDone)} today."
         stoppedEarly -> "Good call to stop there$hi."
-        roundsDone == 1 -> "Nice work$hi, that's one round done."
-        else -> "Nice work$hi, that's ${countWord(roundsDone)} rounds done."
+        else -> "Nice work$hi, that's ${cueCount(cuesDone)} done."
     }
 }
 
@@ -79,7 +75,7 @@ fun SummaryScreen(
     var suggestionAnswered by rememberSaveable { mutableStateOf(false) }
 
     val cuesDone = state.results.sumOf { it.done }
-    val line = cheerLine(state.fullRounds, cuesDone, state.stoppedEarly, state.feltWorse, settings.name, state.goalMet)
+    val line = cheerLine(cuesDone, state.stoppedEarly, state.feltWorse, settings.name, state.goalMet)
 
     // Completion cheer: chime and spoken line are separate switches. Both off = text only.
     val speaker = remember { if (settings.affirmation) Speaker(context) else null }
@@ -144,19 +140,15 @@ fun SummaryScreen(
                 Text(line, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             }
             SoftCard {
-                // "2 of 5 rounds" would read as unfinished when the picked time or cues were done.
                 val picked = plan.goal?.takeIf { state.goalMet }
+                val about = when {
+                    plan.protectEnergy && vm.endedByCap -> "That's your ${app.tandem.core.checkin.ProtectEnergy.minuteWords(plan.maxMinutes ?: settings.protectMinutes)}"
+                    picked != null -> "You picked ${picked.words}"
+                    else -> null
+                }
+                about?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                 Text(
-                    when {
-                        plan.protectEnergy && vm.endedByCap -> "That's your ${app.tandem.core.checkin.ProtectEnergy.minuteWords(plan.maxMinutes ?: settings.protectMinutes)}"
-                        plan.protectEnergy -> if (state.fullRounds == 1) "1 round" else "${state.fullRounds} rounds"
-                        picked != null -> "You picked ${picked.words}"
-                        else -> "${state.fullRounds} of ${plan.rounds} rounds"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    if (cuesDone == 0) "Showing up is the first step. Rest days count too." else "$cuesDone ${if (cuesDone == 1) "cue" else "cues"} done",
+                    if (cuesDone == 0) "Showing up is the first step. Rest days count too." else "${cueCount(cuesDone)} done",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

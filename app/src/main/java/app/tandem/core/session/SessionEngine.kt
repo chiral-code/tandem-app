@@ -50,7 +50,7 @@ data class SessionState(
     val fullRounds: Int = 0,
     val stoppedEarly: Boolean = false,
     val feltWorse: Boolean = false,
-    /** Ended by choice after reaching the picked time or cues: a whole session, not a short one. */
+    /** The picked cues all came, or it was ended by choice after the picked time: a whole session, not a short one. */
     val goalMet: Boolean = false,
     /** What has shown since the last recall card (or the start of the round), oldest first. */
     val recent: List<Int> = emptyList(),
@@ -131,13 +131,13 @@ class SessionEngine(
 
     /** Another cue follows this one, rather than the recall card, a rest or the end. */
     val nextIsCue: Boolean
-        get() = state.cueIndex < plan.cuesPerRound && !(plan.recall && plan.recallEvery > 0 && state.cueIndex % plan.recallEvery == 0)
+        get() = state.cueIndex < plan.cuesIn(state.round) && !(plan.recall && plan.recallEvery > 0 && state.cueIndex % plan.recallEvery == 0)
 
     /** After the pause: next cue, or rest, or done. */
     fun advance(): SessionState {
         val s = state
         if (s.phase != Phase.PAUSE) return s
-        val roundOver = s.cueIndex >= plan.cuesPerRound
+        val roundOver = s.cueIndex >= plan.cuesIn(s.round)
         val listOver = plan.recallEvery > 0 && s.cueIndex % plan.recallEvery == 0
         state = when {
             plan.recall && (roundOver || listOver) -> s.copy(phase = Phase.RECALL, repsDone = 0, memorizing = false)
@@ -158,6 +158,8 @@ class SessionEngine(
         phase = if (s.round < plan.rounds) Phase.REST else Phase.DONE,
         results = s.results + partRound(s),
         fullRounds = s.fullRounds + 1,
+        // Every picked cue has come. Some may have been skipped, and that is fine.
+        goalMet = s.round >= plan.rounds && (plan.goal as? SessionGoal.Cues)?.let { plan.totalCues >= it.count } == true,
         roundDone = 0,
         roundSkipped = 0,
         repsDone = 0,
@@ -191,7 +193,7 @@ class SessionEngine(
         if (s.phase != Phase.RECALL) return s
         val asked = s.copy(recalls = s.recalls + listOfNotNull(share))
         state = asked
-        state = if (s.cueIndex >= plan.cuesPerRound) endRound(asked) else cueState(asked.copy(recent = emptyList()), newCue(s.cue, s.cueIndex + 1), s.cueIndex + 1)
+        state = if (s.cueIndex >= plan.cuesIn(s.round)) endRound(asked) else cueState(asked.copy(recent = emptyList()), newCue(s.cue, s.cueIndex + 1), s.cueIndex + 1)
         return state
     }
 
@@ -257,7 +259,4 @@ class SessionEngine(
     /** The picked number of cues is done, counting the round in progress. Skipped cues don't count. */
     val cueGoalMet: Boolean
         get() = (plan.goal as? SessionGoal.Cues)?.let { cuesDone + state.roundDone >= it.count } ?: false
-
-    /** Nothing follows this cue, so the session is about to finish anyway. */
-    val onLastCue: Boolean get() = state.round >= plan.rounds && state.cueIndex >= plan.cuesPerRound
 }

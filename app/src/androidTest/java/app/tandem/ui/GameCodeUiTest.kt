@@ -37,7 +37,7 @@ class GameCodeUiTest : UiTestBase() {
         // Its name and every choice, before anything is kept.
         waitFor("Evening sequence")
         assertTrue(exists("You remember 4 cues at a time."))
-        assertTrue(exists("A new cue comes every 5 seconds, in rounds of 60 seconds."))
+        assertTrue(exists("A new cue comes every 5 seconds, with a rest after 60 seconds."))
         assertTrue(exists("Teal circle means Head turn."))
         tap("Save this game")
         waitFor("Your saved games")

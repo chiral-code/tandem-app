@@ -212,16 +212,16 @@ class AppFlowTest : UiTestBase() {
         tap("Start the game")
         waitFor("Stop")
         tap("Start")
-        waitFor("Cue 1 of 8", substring = true)
+        waitFor("Cue 1 of 40", substring = true)
         // Two taps at once: the second one must not use up a cue nobody has seen.
         val done = circle().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
         rule.runOnUiThread { done(); done() }
         rule.waitForIdle()
-        assertTrue("straight to the next cue", exists("Cue 2 of 8", substring = true) && !betweenCues())
+        assertTrue("straight to the next cue", exists("Cue 2 of 40", substring = true) && !betweenCues())
         for (cue in 2..7) {
             Thread.sleep(900)
             tapCircle()
-            assertTrue("cue $cue", exists("Cue ${cue + 1} of 8", substring = true) && !betweenCues())
+            assertTrue("cue $cue", exists("Cue ${cue + 1} of 40", substring = true) && !betweenCues())
         }
         // The end of a round still gets its words before the rest screen.
         Thread.sleep(900)
@@ -297,14 +297,14 @@ class AppFlowTest : UiTestBase() {
         launch { ready(it).copy(textSize = TextSize.LARGE, askToSaveGames = false) }
         startGameFromHome()
         tapCircle()
-        rule.waitUntil(15_000) { exists("Cue 2 of 8", substring = true) }
+        rule.waitUntil(15_000) { exists("Cue 2 of 40", substring = true) }
         checkSessionControlsShow()
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
         // Turning the phone keeps the session where it was.
-        waitFor("Cue 2 of 8", substring = true)
+        waitFor("Cue 2 of 40", substring = true)
         checkSessionControlsShow()
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
-        waitFor("Cue 2 of 8", substring = true)
+        waitFor("Cue 2 of 40", substring = true)
         checkSessionControlsShow()
     }
 

@@ -7,6 +7,7 @@ import app.tandem.core.moves.SlotDefaults
 import app.tandem.core.program.ProgramLimits
 import app.tandem.core.session.Beat
 import app.tandem.core.session.RoundLength
+import app.tandem.core.session.SessionGoal
 import app.tandem.core.session.Suggestion
 
 /**
@@ -18,7 +19,7 @@ fun ProgramLimits.apply(s: Settings): Settings {
     if (isOpen) return s
     val o = s.gameOptions
     val game = if (allows(s.game)) s.game else app.tandem.core.game.Game.entries.first(::allows)
-    return s.copy(
+    val fitted = s.copy(
         game = game,
         gameOptions = o.copy(
             pairs = o.pairs.atMost(maxPairs),
@@ -35,6 +36,8 @@ fun ProgramLimits.apply(s: Settings): Settings {
         heartCeiling = s.heartCeiling?.atMost(heartCeiling),
         position = if (seatedOnly) Position.SEATED else s.position,
     )
+    // The number shown is the number that will come.
+    return if (maxRounds == null) fitted else fitted.copy(cues = SessionGoal.cues(fitted.cues)?.let { limit(fitted.usualPlan()).copy(protectEnergy = false).picked(it).totalCues })
 }
 
 private fun Int.atMost(limit: Int?): Int = if (limit == null) this else minOf(this, limit)

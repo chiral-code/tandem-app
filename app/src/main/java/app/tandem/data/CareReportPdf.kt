@@ -13,6 +13,7 @@ import app.tandem.R
 import app.tandem.core.checkin.Energy
 import app.tandem.core.checkin.Feeling
 import app.tandem.core.checkin.Fog
+import app.tandem.core.log.Activities
 import app.tandem.core.log.CareReport
 import app.tandem.core.log.ReportPart
 import app.tandem.core.session.Rating
@@ -47,6 +48,7 @@ object CareReportPdf {
         val checkIns = ReportPart.CHECK_INS in report.parts
         val heart = ReportPart.HEART in report.parts
         val moves = ReportPart.MOVES in report.parts
+        val own = if (ReportPart.ACTIVITIES in report.parts) report.activities else emptyList()
         val dates = "${report.from.format(longFmt)} to ${report.to.format(longFmt)}"
         // The weekday helps with this month; the year matters once there are two of them.
         val oneYear = report.from.year == report.to.year
@@ -57,15 +59,16 @@ object CareReportPdf {
         )
         Writer(doc, pens, footer = "Tandem activity record  \u00b7  $dates  \u00b7  Contains health information").apply {
             letterhead("Tandem", "Activity record", listOfNotNull(dates, report.profileCode?.let { "Profile $it" }, "Made ${made.format(longFmt)}"))
-            small("Self-reported check-ins and app sessions. This record has no name in it.")
+            small(if (own.isEmpty()) "Self-reported check-ins and app sessions. This record has no name in it." else "Self-reported check-ins, app sessions and activities. Tandem puts no name in this record.")
 
             section("Summary") {
                 val stats = buildList {
                     if (sessions) {
                         val aWeek = report.plannedPerWeek?.let { ". That is %.1f a week, with %d planned".format(Locale.getDefault(), report.sessionCount / report.weeks, it) }.orEmpty()
                         add("${report.sessionCount}" to (if (report.sessionCount == 1) "session" else "sessions") + aWeek)
-                        add("${report.totalMinutes}" to "minutes in all")
+                        add("${report.totalMinutes}" to if (own.isEmpty()) "minutes in all" else "minutes in sessions")
                     }
+                    if (own.isNotEmpty()) add("${own.size}" to if (own.size == 1) "activity they added" else "activities they added")
                     if (checkIns) add("${report.days.size}" to if (report.days.size == 1) "day checked in" else "days checked in")
                     val rated = report.sessions.count { it.feltStep != null }
                     if (sessions && rated > 0) add("${report.sessions.count { it.feltStep == 2 }} of $rated" to "sessions felt about right")
@@ -103,10 +106,10 @@ object CareReportPdf {
 
             if (sessions) section("Sessions") {
                 if (report.sessions.isEmpty()) body("No sessions in these dates.") else {
-                    val cols = if (moves) floatArrayOf(0.12f, 0.16f, 0.075f, 0.07f, 0.055f, 0.055f, 0.225f, 0.24f) else floatArrayOf(0.12f, 0.22f, 0.09f, 0.09f, 0.08f, 0.08f, 0.32f)
+                    val cols = if (moves) floatArrayOf(0.12f, 0.17f, 0.08f, 0.06f, 0.055f, 0.255f, 0.26f) else floatArrayOf(0.12f, 0.24f, 0.1f, 0.09f, 0.09f, 0.36f)
                     header(
                         listOfNotNull(
-                            Cell("Date"), Cell("Game"), Cell("Minutes", center = true), Cell("Rounds", center = true), Cell("Cues", center = true),
+                            Cell("Date"), Cell("Game"), Cell("Minutes", center = true), Cell("Cues", center = true),
                             Cell("Felt", center = true), Cell("Moves and reps").takeIf { moves }, Cell("Notes"),
                         ),
                         cols, feltKey = true,
@@ -123,7 +126,7 @@ object CareReportPdf {
                         row(
                             listOfNotNull(
                                 Cell(day(s.date), bold = true), Cell(s.game), Cell(s.minutes?.toString() ?: NONE, center = true),
-                                Cell("${s.roundsDone} of ${s.roundsPlanned}", center = true), Cell("${s.cuesDone}", center = true),
+                                Cell("${s.cuesDone}", center = true),
                                 Cell(if (s.feltStep == null) NONE else "", center = true, felt = s.feltStep),
                                 Cell(s.movesShort.joinToString(", ").ifEmpty { "Not recorded" }, whole = s.movesShort).takeIf { moves },
                                 Cell(notes.joinToString(". "), lead = "Felt worse".takeIf { s.feltWorse }),
@@ -131,6 +134,15 @@ object CareReportPdf {
                             cols,
                         )
                     }
+                }
+            }
+
+            if (own.isNotEmpty()) section("Activities they added") {
+                small("Things they did away from the app, in their own words, with their own idea of how long.")
+                val cols = floatArrayOf(0.14f, 0.56f, 0.18f, 0.12f)
+                header(listOf(Cell("Date"), Cell("What they did"), Cell("How long"), Cell("Felt", center = true)), cols, feltKey = true)
+                own.forEach { a ->
+                    row(listOf(Cell(day(a.date), bold = true), Cell(a.what), Cell(a.minutes?.let(Activities::minuteWords) ?: NONE), Cell(if (a.feltStep == null) NONE else "", center = true, felt = a.feltStep)), cols)
                 }
             }
 

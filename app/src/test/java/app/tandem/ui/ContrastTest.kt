@@ -86,19 +86,19 @@ class CopyTest {
     @Test
     fun cheerIsWarmAndNeverShaming() {
         val lines = listOf(
-            cheerLine(5, 40, stoppedEarly = false, feltWorse = false, name = ""),
-            cheerLine(1, 8, stoppedEarly = false, feltWorse = false, name = "Sam"),
-            cheerLine(0, 3, stoppedEarly = true, feltWorse = false, name = ""),
-            cheerLine(0, 0, stoppedEarly = true, feltWorse = true, name = ""),
-            cheerLine(1, 0, stoppedEarly = false, feltWorse = false, name = ""),
-            cheerLine(0, 0, stoppedEarly = true, feltWorse = false, name = "Sam"),
-            cheerLine(0, 3, stoppedEarly = false, feltWorse = false, name = "Sam", goalMet = true),
+            cheerLine(40, stoppedEarly = false, feltWorse = false, name = ""),
+            cheerLine(8, stoppedEarly = false, feltWorse = false, name = "Sam"),
+            cheerLine(3, stoppedEarly = true, feltWorse = false, name = ""),
+            cheerLine(0, stoppedEarly = true, feltWorse = true, name = ""),
+            cheerLine(0, stoppedEarly = false, feltWorse = false, name = ""),
+            cheerLine(0, stoppedEarly = true, feltWorse = false, name = "Sam"),
+            cheerLine(3, stoppedEarly = false, feltWorse = false, name = "Sam", goalMet = true),
         )
         assertEquals("You showed up today. That counts.", lines[4])
         assertEquals("You showed up today, Sam. That counts.", lines[5])
-        assertEquals("Nice work, that's five rounds done.", lines[0])
+        assertEquals("Nice work, that's 40 cues done.", lines[0])
         assertEquals("Nice work, Sam. You did what you picked for today.", lines[6])
-        assertEquals("Nice work, Sam, that's one round done.", lines[1])
+        assertEquals("Nice work, Sam, that's 8 cues done.", lines[1])
         val banned = listOf("streak", "missed", "fail", "only", "should", "lazy", "again tomorrow")
         lines.forEach { line -> banned.forEach { assertFalse("$line has $it", line.contains(it, ignoreCase = true)) } }
     }

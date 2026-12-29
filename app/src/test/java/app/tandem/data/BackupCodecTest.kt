@@ -50,6 +50,7 @@ class BackupCodecTest {
             "1 session and 2 moves of your own",
             Backup(savedAt = 1, sessions = listOf(session(1)), customMoves = List(2) { CustomMoveEntity(it.toLong(), 1, "a", "b", false, "LOWER", "", 1) }).words,
         )
+        assertEquals("1 activity", Backup(savedAt = 1, activities = listOf(app.tandem.data.db.ActivityEntity(1, 1, "2026-12-20", "Gardening", 45, null, 1))).words)
         assertEquals("1 check-in", Backup(savedAt = 1, checkIns = listOf(CheckInEntity(1, 1, "2026-12-20", null, null, "[]", 1))).words)
     }
 }

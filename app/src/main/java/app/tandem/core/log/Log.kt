@@ -72,6 +72,9 @@ data class LogData(
     /** Every one of those answers with its day, when the days after were asked about too. */
     @kotlinx.serialization.Transient
     val afterDays: List<AfterAnswer> = emptyList(),
+    /** What they added themselves, such as gardening. */
+    @kotlinx.serialization.Transient
+    val activities: List<ActivityRecord> = emptyList(),
 )
 
 /** Plain counts for a month. A record, never a score. */

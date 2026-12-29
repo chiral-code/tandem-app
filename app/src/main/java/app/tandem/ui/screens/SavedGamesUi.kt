@@ -278,7 +278,7 @@ fun AddGameCode(moveName: (String) -> String?, saved: List<SavedGame>, onSave: (
     LinkButton("Add a game code") { text = ""; open = true }
     if (!open) return
     val game = remember(text) { GameCode.decode(text) }
-    val already = remember(game, saved) { game?.let { g -> saved.firstOrNull { it.setup.matches(g.setup) } } }
+    val already = remember(game, saved) { game?.let { g -> saved.firstOrNull { it.setup.same(g.setup) } } }
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(game?.name ?: "Add a game code") },

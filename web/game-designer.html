@@ -148,7 +148,7 @@ const ITEMS = {NUMBERS: [...'123456789'], LETTERS: [...'AFHKLMRSX']};
 
 const blank = () => ({name: '', game: 'COLORED_SHAPES', pairs: 3, moves: [...START], reps: START.map(() => 1), pairKind: 'COLOR_LETTER', direction: 'BY_COLOR',
   sequenceLength: 3, flipEvery: 3, back: 1, countKind: 'NUMBERS', recallLength: 3, spots: ['', ''], look: 'COLOR_AND_SHAPE', voice: 'SCREEN',
-  cuesMove: 'WHEN_DONE', pace: 4, beat: 3, round: 45, recall: null, hints: true, shuffle: false, challenge: false});
+  cues: 10, cuesMove: 'WHEN_DONE', pace: 4, beat: 3, round: 45, recall: null, hints: true, shuffle: false, challenge: false});
 
 // ---- The rules, the same as the app's
 const canBePlain = s => ['SEQUENCE', 'ONE_BACK', 'GO_HOLD', 'INK_VS_WORD', 'GAME_ROOM'].includes(s.game) || (s.game === 'REMEMBER_PAIR' && s.direction === 'BY_COLOR');
@@ -161,6 +161,7 @@ const onBeat = s => s.cuesMove === 'ON_A_BEAT';
 const recallOn = s => s.game === 'COUNT_RECALL' || (s.recall ?? s.game === 'SEQUENCE');
 const holds = (s, i) => s.game === 'GO_HOLD' && i === s.pairs - 1;
 const spots = s => s.spots.map(x => x.trim()).filter(Boolean).slice(0, 4);
+const MOST_CUES = 40, cueWords = n => n === 1 ? '1 cue' : n + ' cues';
 const repWords = n => n === 1 ? '1 rep' : n + ' reps';
 const cleanName = s => s.name.trim().replace(/\s+/g, ' ').slice(0, 40) || (oneMove(s) ? `${game(s.game).title}, ${s.recallLength} at a time` : `${game(s.game).title}, ${s.pairs} pairs`);
 
@@ -173,7 +174,7 @@ function sane(s) {
     sequenceLength: clamp(s.sequenceLength, 2, 7), flipEvery: clamp(s.flipEvery, 2, 4), back: clamp(s.back, 1, 2), countKind: pick(s.countKind, Object.keys(COUNT), d.countKind),
     recallLength: clamp(s.recallLength, 3, 7), spots: (Array.isArray(s.spots) ? s.spots : []).map(x => String(x).slice(0, 24)).slice(0, 4).concat(['', '']).slice(0, Math.max(2, Math.min(4, s.spots?.length || 0))),
     look: pick(s.look, ['COLOR_AND_SHAPE', 'JUST_COLOR'], d.look), voice: pick(s.voice, Object.keys(VOICE), d.voice), cuesMove: pick(s.cuesMove, ['WHEN_DONE', 'ON_A_BEAT'], d.cuesMove),
-    pace: clamp(s.pace, 0, 8), beat: clamp(s.beat, 2, 8), round: clamp(s.round, 20, 120), recall: typeof s.recall === 'boolean' ? s.recall : null, hints: s.hints !== false, shuffle: !!s.shuffle, challenge: !!s.challenge};
+    cues: s.cues === null ? null : clamp(s.cues ?? d.cues, 1, MOST_CUES), pace: clamp(s.pace, 0, 8), beat: clamp(s.beat, 2, 8), round: clamp(s.round, 20, 120), recall: typeof s.recall === 'boolean' ? s.recall : null, hints: s.hints !== false, shuffle: !!s.shuffle, challenge: !!s.challenge};
   t.pairs = Math.min(t.pairs, mostPairs(t));
   return t;
 }
@@ -199,10 +200,11 @@ function story(s) {
     : [{parts: ['There are ', [`${s.pairs} pairs`, 'pairs'], ' to remember.']}, ...Array.from({length: s.pairs}, (_, i) => ({slot: i, parts: holds(s, i) ? [`${exerciseWords(s, i)} means hold still.`]
       : [`${exerciseWords(s, i)} means `, [move(s.moves[i]).name, 'move' + i], ...(onBeat(s) ? [] : [', ', [repWords(s.reps[i]), 'pairs']]), '.']}))];
   const how = {SCREEN: 'on the screen', SCREEN_AND_VOICE: 'on the screen and out loud', VOICE_ONLY: 'out loud only'}[voiceOf(s)];
-  const pace = onBeat(s) ? ['A new cue comes ', [`every ${Math.max(s.beat, minBeat(s))} seconds`, 'pace'], ', in rounds of ', [`${s.round} seconds`, 'pace'], '.']
+  const pace = onBeat(s) ? ['A new cue comes ', [`every ${Math.max(s.beat, minBeat(s))} seconds`, 'pace'], ', with a rest after ', [`${s.round} seconds`, 'pace'], '.']
     : s.pace === 0 ? ['When you finish one, the next comes ', ['right away', 'pace'], '.'] : ['When you finish one, you rest for ', [seconds(s.pace), 'pace'], ' before the next.'];
   const on = [s.hints && 'pair hints', s.shuffle && 'shuffled pairs', recallOn(s) && !oneMove(s) && 'a recall card', s.challenge && !onBeat(s) && !oneMove(s) && 'a reps challenge'].filter(Boolean);
   return [{parts: [`${g.title}. ${g.detail}`]}, own && {parts: own}, ...pairs,
+    s.cues !== null && {parts: ['The game is ', [cueWords(s.cues), 'cues'], ' long.']},
     {parts: ['Cues come ', [how, 'voice'], ...(canBePlain(s) ? [', as ', [s.look === 'JUST_COLOR' ? 'just a color' : 'a color and shape', 'look']] : []), '.']},
     {parts: pace}, {parts: ['Extras: ', [on.length ? listOf(on) : 'none', 'extras'], '.']}].filter(Boolean);
 }
@@ -229,6 +231,7 @@ function pack(s) {
   if (s.game === 'COUNT_RECALL') Object.assign(o, {countKind: s.countKind, recallLength: s.recallLength});
   if (s.game === 'GAME_ROOM') o.spots = spots(s);
   const setup = {game: s.game, gameOptions: o, moves: s.moves.slice(0, s.pairs), pairHints: s.hints, shufflePairs: s.shuffle, repsChallenge: s.challenge, cueVoice: voiceOf(s), paceSec: s.pace};
+  if (s.cues !== null) setup.cues = s.cues;
   if (canBePlain(s) && s.look === 'JUST_COLOR') setup.cueLook = s.look;
   if (s.reps.slice(0, s.pairs).some(r => r > 1)) setup.reps = s.reps.slice(0, s.pairs);
   if (onBeat(s)) Object.assign(setup, {cuesMove: s.cuesMove, beatSec: Math.max(s.beat, minBeat(s)), roundSec: s.round});
@@ -252,7 +255,7 @@ async function decode(text) {
   let p; try { p = JSON.parse(new TextDecoder().decode(raw)); } catch { throw 'That code holds no game.'; }
   const u = p?.setup, o = u?.gameOptions ?? {};
   if (!u || !game(u.game)) throw 'That code holds no game this page knows.';
-  return sane({...o, name: p.name, game: u.game, moves: u.moves, reps: u.reps, look: u.cueLook, voice: u.cueVoice, cuesMove: u.cuesMove, pace: u.paceSec ?? 4, beat: u.beatSec ?? 3, round: u.roundSec ?? 45,
+  return sane({...o, name: p.name, game: u.game, moves: u.moves, reps: u.reps, look: u.cueLook, voice: u.cueVoice, cues: u.cues ?? null, cuesMove: u.cuesMove, pace: u.paceSec ?? 4, beat: u.beatSec ?? 3, round: u.roundSec ?? 45,
     recall: u.recall, hints: u.pairHints, shuffle: u.shufflePairs, challenge: u.repsChallenge, sequenceLength: o.sequenceLength ?? 3, flipEvery: o.flipEvery ?? 3, back: o.back ?? 1, recallLength: o.recallLength ?? 3});
 }
 
@@ -379,7 +382,7 @@ function pairRows(s) {
   const options = i => F.moves.map(m => `<option value="${m.id}"${m.id === s.moves[i] ? ' selected' : ''}>${esc(m.name)}${m.effort === 'Lower effort' ? '' : ' (' + m.effort.toLowerCase() + ')'}</option>`).join('');
   const how = i => { const m = move(s.moves[i]); return `<p class="soft">${esc(m.line)}</p>${/^Seated/.test(m.seated) || m.seated ? `<p class="soft">${esc(m.seated)}</p>` : ''}`; };
   if (oneMove(s)) return `<p class="soft">One move keeps going the whole time.</p><label for="move0">The move</label><select id="move0" data-move="0">${options(0)}</select>${how(0)}`;
-  return `<h3>How many</h3>${stepper('pairs', s.pairs + ' pairs', 'One pair fewer', 'One pair more', s.pairs <= 2, s.pairs >= mostPairs(s))}${mostPairs(s) < MOST ? `<p class="soft">Up to ${mostPairs(s)} here, so every cue stays easy to tell apart. Games with letters, pictures or colored shapes go up to ${MOST}.</p>` : ''}${onBeat(s) ? '<p class="soft">On a beat, it is one rep for each cue.</p>' : ''}<div>` + Array.from({length: s.pairs}, (_, i) =>
+  return `<h3>How many</h3>${stepper('pairs', s.pairs + ' pairs', 'One pair fewer', 'One pair more', s.pairs <= 2, s.pairs >= mostPairs(s))}${mostPairs(s) < MOST ? `<p class="soft">Up to ${mostPairs(s)} here, so every cue stays easy to tell apart. Games with letters, pictures or colored shapes go up to ${MOST}.</p>` : ''}${onBeat(s) ? '<p class="soft">On a beat, it is one rep for each cue.</p>' : '<p class="soft">Reps are how many times to do the exercise each time its cue shows.</p>'}<div>` + Array.from({length: s.pairs}, (_, i) =>
     `<div class="pair"><svg viewBox="0 0 200 200" role="img" aria-label="${esc(keyWords(s, i))}">${face(s, i, s.game === 'INK_VS_WORD' ? 'key' : undefined)}</svg><div>` + (holds(s, i) ? '<b>Hold still</b><p class="soft">This is the hold cue. The player stays still when it shows.</p>'
       : `<label for="move${i}">Exercise for ${esc(keyWords(s, i).toLowerCase())}</label><select id="move${i}" data-move="${i}">${options(i)}</select>${how(i)}` + (onBeat(s) ? '' : stepper('reps' + i, repWords(s.reps[i]), 'One rep fewer, ' + move(s.moves[i]).name, 'One rep more, ' + move(s.moves[i]).name, s.reps[i] <= 1, s.reps[i] >= 15))) + '</div></div>').join('') + '</div>';
 }
@@ -387,15 +390,19 @@ function rows(s) {
   const own = ownOptions(s), list = [];
   if (own) list.push(['own', ...own]);
   list.push(['pairs', oneMove(s) ? 'The move' : 'Pairs and exercises', oneMove(s) ? move(s.moves[0]).name : `${s.pairs} pairs`, pairRows(s)]);
+  const most = onBeat(s) || oneMove(s) ? 1 : Math.max(...s.reps.slice(0, s.pairs).filter((_, i) => !holds(s, i)));
+  list.push(['cues', 'Number of cues', s.cues === null ? 'The player picks' : cueWords(s.cues), check('setcues', s.cues !== null, 'Set the number', 'The game ends after the last cue. The player can still change it in the check-in.')
+    + (s.cues === null ? '' : pills('cues', [5, 10, 15, 20, 25].map(n => [n, n]), s.cues, n => n + ' cues') + stepper('cues', cueWords(s.cues), 'One cue fewer', 'One cue more', s.cues <= 1, s.cues >= MOST_CUES)
+      + (most > 1 ? `<p class="soft">With ${most} reps for a cue, that is up to ${s.cues * most} reps in all.</p>` : ''))]);
   if (canBePlain(s)) list.push(['look', 'What cues show', s.look === 'JUST_COLOR' ? 'Just color' : 'Color and shape', pills('look', [['COLOR_AND_SHAPE', 'Color and shape'], ['JUST_COLOR', 'Just color']], s.look) + (s.look === 'JUST_COLOR' ? '<p class="soft">Only for people who can tell all the colors apart. The app has a color-blind palette in Settings.</p>' : '<p class="soft">A shape or pattern sits inside each color.</p>')]);
   list.push(['voice', 'How cues come', VOICE[voiceOf(s)], pills('voice', Object.entries(VOICE).filter(([v]) => v !== 'VOICE_ONLY' || game(s.game).voiceOnly), voiceOf(s)) + `<p class="soft">${game(s.game).voiceOnly ? 'Voice only keeps the screen still. Good for low vision or screen-heavy days.' : 'This game needs the screen, so it can\'t be voice only.'}</p>`]);
   const beat = Math.max(s.beat, minBeat(s));
   list.push(['pace', 'Pace', onBeat(s) ? `On a beat, every ${beat} seconds` : `${seconds(s.pace)} between cues`, `<h3>What brings the next cue</h3>${pills('cuesMove', [['WHEN_DONE', 'A tap, or "done"'], ['ON_A_BEAT', 'A steady beat']], s.cuesMove)}` + (onBeat(s)
-    ? `<h3>Seconds between cues</h3>${stepper('beat', beat + ' seconds', 'One second less', 'One second more', beat <= minBeat(s), beat >= 8)}<h3>How long a round lasts</h3>${stepper('round', s.round + ' seconds', '5 seconds shorter', '5 seconds longer', s.round <= 20, s.round >= 120)}`
+    ? `<h3>Seconds between cues</h3>${stepper('beat', beat + ' seconds', 'One second less', 'One second more', beat <= minBeat(s), beat >= 8)}<h3>How long before a rest</h3>${stepper('round', s.round + ' seconds', '5 seconds shorter', '5 seconds longer', s.round <= 20, s.round >= 120)}`
     : `<h3>Seconds of rest between cues</h3>${stepper('pace', seconds(s.pace), 'One second less rest', 'One second more rest', s.pace <= 0, s.pace >= 8)}${s.pace ? '' : '<p class="soft">No rest: each cue fades straight into the next.</p>'}`) + '<p class="soft">Plus gives more time. A low-energy or foggy day adds more.</p>']);
   const extras = [s.hints && 'pair hints', s.shuffle && 'shuffle', !oneMove(s) && recallOn(s) && 'recall card', s.challenge && !onBeat(s) && !oneMove(s) && 'reps challenge'].filter(Boolean);
-  list.push(['extras', 'Extras', extras.length ? extras.join(', ').replace(/^./, c => c.toUpperCase()) + ' on' : 'All off', check('hints', s.hints, 'Pair hints', 'Shows the pairs before each round, and keeps Show the exercise on screen.')
-    + (oneMove(s) ? '' : check('recall', recallOn(s), 'Recall card', 'After each round, asks what the cues were, in order. The answer is always one tap away.'))
+  list.push(['extras', 'Extras', extras.length ? extras.join(', ').replace(/^./, c => c.toUpperCase()) + ' on' : 'All off', check('hints', s.hints, 'Pair hints', 'Shows the pairs before you start and at each rest, and keeps Show the exercise on screen.')
+    + (oneMove(s) ? '' : check('recall', recallOn(s), 'Recall card', 'At each rest and at the end, asks what the cues were, in order. The answer is always one tap away.'))
     + check('shuffle', s.shuffle, 'Shuffle pairs', 'New pairings each session. Exercises stay with their colors.')
     + (onBeat(s) || oneMove(s) ? '' : check('challenge', s.challenge, 'Reps challenge', 'Some cues show a number, up to 2, to do instead.'))]);
   return list;
@@ -475,7 +482,8 @@ document.addEventListener('toggle', e => { const d = e.target; if (d.tagName !==
   else { if (d.open && openRow !== id) { openRow = id; drawChoices(); } else if (!d.open && openRow === id) openRow = null; } }, true);
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.move) change({moves: S.moves.map((m, i) => i === Number(t.dataset.move) ? t.value : m)});
-  if (t.dataset.check) change({[t.dataset.check]: t.checked}); });
+  if (t.dataset.check === 'setcues') change({cues: t.checked ? 10 : null});
+  else if (t.dataset.check) change({[t.dataset.check]: t.checked}); });
 document.addEventListener('input', e => { const t = e.target;
   if (t.dataset.spot) { S.spots[Number(t.dataset.spot)] = t.value; $('r-own').querySelector('summary span').textContent = spots(S).join(', ') || 'Name the spots in the room'; draw(false); }
   if (t.id === 'name') { S.name = t.value; draw(false); } });

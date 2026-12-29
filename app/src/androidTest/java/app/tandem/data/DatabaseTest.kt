@@ -101,6 +101,7 @@ class DatabaseTest {
             .openHelperFactory(SupportOpenHelperFactory(TandemDatabase.rawKey(secret))).build()
         open().apply {
             openHelper.writableDatabase.run {
+                execSQL("DROP TABLE activity") // added in version 12
                 execSQL("DROP TABLE next_day_check")
                 execSQL("CREATE TABLE next_day_check (profileId INTEGER NOT NULL, sessionDate TEXT NOT NULL, answer TEXT, savedAt INTEGER NOT NULL, PRIMARY KEY(profileId, sessionDate))")
                 execSQL("INSERT INTO next_day_check VALUES (1, '2026-12-20', 'WORSE', 5)")
@@ -114,6 +115,8 @@ class DatabaseTest {
             assertEquals(app.tandem.data.db.NextDayEntity(1, "2026-12-20", "WORSE", 5, dayAfter = 1), now.nextDay().observe(1).first().single())
             now.nextDay().put(app.tandem.data.db.NextDayEntity(1, "2026-12-20", "FINE", 6, dayAfter = 2))
             assertEquals(2, now.nextDay().observe(1).first().size)
+            now.activities().put(app.tandem.data.db.ActivityEntity(0, 1, "2026-12-21", "Gardening", null, null, 7))
+            assertEquals("Gardening", now.activities().observe(1).first().single().what)
         } finally {
             now.close()
             context.deleteDatabase(TandemDatabase.NAME + "-old")
