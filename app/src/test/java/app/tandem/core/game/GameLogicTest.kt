@@ -320,7 +320,7 @@ class GameFormatterTest {
     fun inkVsWordNeverSpeaksTheAnswer() {
         val slots = Slots.build(3)
         val d = GameFormatter.display(GameCue(listOf(0, 1), listOf(0)), Game.INK_VS_WORD, GameOptions(), slots, names, Position.ON_THE_MOVE)
-        assertFalse(d.spoken.contains("Teal"))
+        assertFalse(d.spoken.contains("Purple"))
         assertFalse(Game.INK_VS_WORD.canBeVoiceOnly)
         assertTrue(Game.entries.filter { it != Game.INK_VS_WORD }.all { it.canBeVoiceOnly })
     }
@@ -412,7 +412,7 @@ class GameFormatterTest {
     @Test
     fun everyGameHasAPictureForItsTile() {
         for (g in Game.entries) GameFormatter.icon(g, GameOptions(), CueLook.COLOR_AND_SHAPE)
-        assertEquals(Face.Swatch(KeyColor.TEAL, plain = true), GameFormatter.icon(Game.COLORS, GameOptions(), CueLook.COLOR_AND_SHAPE))
+        assertEquals(Face.Swatch(KeyColor.PURPLE, plain = true), GameFormatter.icon(Game.COLORS, GameOptions(), CueLook.COLOR_AND_SHAPE))
     }
 
     @Test
@@ -557,7 +557,7 @@ class KeyPaletteTest {
     fun picturesAreNamedByThePictureAlone() {
         val slots = Slots.build(4)
         assertEquals(listOf("Apple", "Boat", "Crown", "Duck"), slots.map { GameFormatter.keyWords(Game.PICTURES, GameOptions(), it) })
-        assertEquals(listOf("half", "waves", "dots", "petals"), slots.map { it.color.pattern.word })
+        assertEquals(listOf("plus", "waves", "dots", "petals"), slots.map { it.color.pattern.word })
     }
 
     @Test

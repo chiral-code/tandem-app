@@ -160,7 +160,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             // A foggy or low-energy day looks back one cue only.
             back = if (plan.gentleness >= 2) 1 else settings.gameOptions.back,
         )
-        slots = Slots.build(plan.pairs, if (settings.shufflePairs) sessionId else null)
+        slots = Slots.build(plan.pairs, if (settings.shufflePairs) sessionId else null, settings.slotColors)
         // Jumping off always wins, even if an older pick still names a jump.
         val picked = slots.map { s -> moves[MoveFilter.forOptions(settings.slotMoves[s.index], settings.options)] }
         moveNames = picked.map { moveNameFor(it, settings.position) }

@@ -471,11 +471,12 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
             }
             composable(Routes.PICK) { entry ->
                 val slot = entry.arguments?.getString("slot")?.toIntOrNull()?.coerceIn(0, Slots.MAX_PAIRS - 1) ?: 0
-                val key = Slots.build(Slots.MAX_PAIRS)[slot].let { GameFormatter.exerciseKeyWords(s.game, s.gameOptions, it, s.cueLook) }
+                val pair = Slots.build(Slots.MAX_PAIRS, colors = s.slotColors)[slot]
+                val key = pair.let { GameFormatter.exerciseKeyWords(s.game, s.gameOptions, it, s.cueLook) }
                 val limits = LocalLimits.current
                 LibraryScreen(
                     moves.filter { limits.allowsMove(it.id) }, s.moveLevel, s.levelOptions, s.moveAbilities, pickFor = key,
-                    pickFace = Slots.build(Slots.MAX_PAIRS)[slot].let { GameFormatter.keyFace(s.game, s.gameOptions, it, s.game.isJustColor(s.gameOptions, s.cueLook)) }
+                    pickFace = pair.let { GameFormatter.keyFace(s.game, s.gameOptions, it, s.game.isJustColor(s.gameOptions, s.cueLook)) }
                         .takeIf { s.game != Game.COUNT_RECALL },
                     colorBlind = s.colorBlindPalette,
                     onPick = { m ->

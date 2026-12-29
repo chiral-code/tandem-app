@@ -24,7 +24,7 @@ import app.tandem.ui.theme.Palette
 
 /**
  * All the cue colors side by side, next to the switch that changes them, so someone can see for
- * themselves whether they can tell them apart. The standard teal and pink look almost the same to
+ * themselves whether they can tell them apart. The standard purple and blue look almost the same to
  * some people. Lives in Settings only.
  */
 @Composable
@@ -60,7 +60,7 @@ fun ColorCheck(colorBlind: Boolean, onColorBlind: (Boolean) -> Unit) {
 @Composable
 fun LookSamples(look: CueLook, colorBlind: Boolean, size: Dp, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf(KeyColor.TEAL to KeyShape.CIRCLE, KeyColor.PINK to KeyShape.DIAMOND).forEach { (color, shape) ->
+        listOf(KeyColor.PURPLE to KeyShape.CIRCLE, KeyColor.BLUE to KeyShape.SQUARE).forEach { (color, shape) ->
             val face = if (look == CueLook.JUST_COLOR) Face.Swatch(color, plain = true) else Face.Glyph(shape, color)
             CueDisc(face, colorBlind, size, edge = darkEdge())
         }

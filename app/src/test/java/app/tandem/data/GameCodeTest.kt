@@ -54,6 +54,7 @@ class GameCodeTest {
             paceSec = r.nextInt(0, 9), cuesMove = CuesMove.entries.random(r), beatSec = r.nextInt(2, 9), roundSec = r.nextInt(4, 25) * 5,
             recallGames = Game.entries.filter { r.nextBoolean() }.toSet(),
             cues = if (r.nextInt(4) == 0) null else r.nextInt(1, 41),
+            slotColors = if (r.nextInt(3) == 0) KeyColor.entries else KeyColor.entries.shuffled(r),
         ),
     )
 
@@ -133,7 +134,7 @@ class GameCodeTest {
     fun theStoryReadsAsPlainSentences() {
         val s = Settings(slotMoves = listOf("march", "squat", "toe_taps"), slotReps = listOf(1, 2, 1), paceSec = 0)
         val said = GameStory.tell(GameSetup.from(s), moveName = ::nameOf).map { it.text }
-        assertTrue(said.toString(), "Teal circle means ${nameOf("march")}, 1 rep." in said)
+        assertTrue(said.toString(), "Purple circle means ${nameOf("march")}, 1 rep." in said)
         assertTrue("Blue square means ${nameOf("squat")}, 2 reps." in said)
         assertTrue("When you finish one, the next comes right away." in said)
         Game.entries.forEach { game ->
@@ -168,6 +169,24 @@ class GameCodeTest {
     }
 
     @Test
+    fun pickedColorsTravelWithAGameAndTheUsualOnesLeaveYours() {
+        val mine = KeyColor.swapped(KeyColor.entries, 0, KeyColor.TEAL)
+        assertEquals(listOf(KeyColor.TEAL, KeyColor.PURPLE), listOf(mine.first(), mine.last()))
+        assertEquals("every color once", KeyColor.entries.toSet(), mine.toSet())
+        assertEquals("picked twice is no change", mine, KeyColor.swapped(mine, 6, KeyColor.TEAL))
+        assertEquals("a broken list falls back", KeyColor.entries, KeyColor.arranged(List(6) { KeyColor.BLUE }))
+        val made = GameSetup.from(Settings(game = Game.COLORED_SHAPES, slotColors = mine))
+        val sent = GameCode.decode(GameCode.encode(DesignedGame("Mine", made)))!!.setup
+        assertEquals(mine, sent.applyTo(Settings()).slotColors)
+        assertTrue(GameStory.tell(sent, moveName = ::nameOf).any { it.text.startsWith("Teal circle means ") })
+        // Usual colors are left out of the code, so someone who picked their own keeps them.
+        val usual = GameCode.decode(GameCode.encode(DesignedGame("Usual", GameSetup.from(Settings()))))!!.setup
+        assertNull(usual.colors)
+        assertEquals(mine, usual.applyTo(Settings(slotColors = mine)).slotColors)
+        assertTrue(!made.matches(GameSetup.from(Settings(game = Game.COLORED_SHAPES))))
+    }
+
+    @Test
     fun yourOwnMovesStayBehind() {
         val s = GameSetup.from(Settings(slotMoves = listOf("custom_4", "squat", "march", "toe_taps")))
         assertTrue(GameCode.leavesMovesBehind(s))
@@ -188,7 +207,7 @@ class GameCodeTest {
         put("moves", buildJsonArray {
             (RehabSet.all + AdaptiveSet.all).distinctBy { it.id }.forEach { m -> add(buildJsonObject { put("id", m.id); put("name", m.name); put("line", m.line); put("seated", m.seatedOption); put("effort", m.effort.word) }) }
         })
-        put("colors", buildJsonArray { KeyColor.entries.forEach { c -> add(buildJsonObject { put("word", c.word); put("fill", "#%06X".format(c.argb and 0xFFFFFF)); put("shade", "#%06X".format(c.shade and 0xFFFFFF)) }) } })
+        put("colors", buildJsonArray { KeyColor.entries.forEach { c -> add(buildJsonObject { put("word", c.word); put("fill", "#%06X".format(c.argb and 0xFFFFFF)); put("shade", "#%06X".format(c.shade and 0xFFFFFF)); put("pattern", c.pattern.word) }) } })
         fun words(list: List<String>) = buildJsonArray { list.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
         put("letters", words(Slots.LETTERS))
         put("shapes", words(KeyShape.entries.map { it.word }))

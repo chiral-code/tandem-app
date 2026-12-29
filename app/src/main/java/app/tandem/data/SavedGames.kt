@@ -5,8 +5,10 @@ import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
 import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
+import app.tandem.core.game.Slot
 import app.tandem.core.game.Slots
 import app.tandem.core.game.pairsFor
 import app.tandem.core.game.canBeJustColor
@@ -57,10 +59,15 @@ data class GameSetup(
     val recall: Boolean? = null,
     /** How many cues the game is. Null in earlier saves and codes, which leave it to the person. */
     val cues: Int? = null,
+    /** The color of each pair, in order. Null in earlier saves and codes, which leave each person their own. */
+    val colors: List<KeyColor>? = null,
 ) {
     private val asks: Boolean get() = Recall.alwaysOn(game) || (recall ?: Recall.onByDefault(game))
 
     val pairs: Int get() = gameOptions.pairs
+
+    /** The pairs as this game shows them. */
+    fun slots(): List<Slot> = Slots.build(pairs, colors = KeyColor.arranged(colors))
 
     /**
      * Puts this setup into [s]. Keys beyond the pairs in play keep the moves they had. While someone
@@ -82,6 +89,7 @@ data class GameSetup(
         roundSec = RoundLength.clamp(roundSec),
         recallGames = if (asks) s.recallGames + game else s.recallGames - game,
         cues = cues ?: s.cues,
+        slotColors = colors?.let(KeyColor::arranged) ?: s.slotColors,
     )
 
     /**
@@ -112,14 +120,17 @@ data class GameSetup(
             roundSec = if (cuesMove == CuesMove.ON_A_BEAT) RoundLength.clamp(roundSec) else RoundLength.DEFAULT_SEC,
             recall = asks,
             cues = SessionGoal.cues(cues)?.count,
+            colors = colors?.let(KeyColor::arranged),
         )
     }
 
+    private fun sameColors(other: GameSetup) = colors == null || other.colors == null || KeyColor.arranged(colors) == KeyColor.arranged(other.colors)
+
     /** The same game, however many cues it is played for, so a shorter day never asks to save it again. */
-    fun matches(other: GameSetup): Boolean = normalized().copy(cues = null) == other.normalized().copy(cues = null)
+    fun matches(other: GameSetup): Boolean = sameColors(other) && normalized().copy(cues = null, colors = null) == other.normalized().copy(cues = null, colors = null)
 
     /** The same game and the same number of cues. */
-    fun same(other: GameSetup): Boolean = normalized() == other.normalized()
+    fun same(other: GameSetup): Boolean = sameColors(other) && normalized().copy(colors = null) == other.normalized().copy(colors = null)
 
     /** "Colored Shapes, 3 pairs". */
     val defaultName: String get() = if (game == Game.COUNT_RECALL) "${game.title}, ${gameOptions.recallLength} at a time" else "${game.title}, $pairs pairs"
@@ -143,6 +154,7 @@ data class GameSetup(
             roundSec = s.roundSec,
             recall = s.asksRecall(s.game),
             cues = s.cues,
+            colors = s.slotColors,
         )
     }
 }

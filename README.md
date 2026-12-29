@@ -34,7 +34,7 @@ It's for people rebuilding those skills after a brain injury, concussion or stro
 
 ## How it works
 
-<img src="docs/images/cues.svg" width="300" alt="Six cues: a teal circle, blue square, yellow triangle, pink diamond, orange star and purple heart.">
+<img src="docs/images/cues.svg" width="300" alt="Six cues: a purple circle, blue square, yellow triangle, pink diamond, orange star and teal heart.">
 
 1. **Pair up.** Choose an exercise for each cue. A blue square might mean *march in place*.
 2. **See it, do it.** A cue fades in. Remember its exercise, do it, and tap the circle.

@@ -191,7 +191,7 @@ fun SummaryScreen(
 
 fun suggestionText(s: Suggestion): String = when (s) {
     is Suggestion.TryNewGame -> "Try something new? ${s.game.title}: ${s.game.detail}"
-    Suggestion.TryRepsChallenge -> "Want to add the reps challenge next time? Teal 2 means do it twice."
+    Suggestion.TryRepsChallenge -> "Want to add the reps challenge next time? Purple 2 means do it twice."
     is Suggestion.LighterGame -> "A lighter game next time? ${s.game.title} is a fine choice."
     Suggestion.RepsOff -> "Want to turn the reps challenge off next time? One rep per cue is a fine choice."
     is Suggestion.Step -> GentleSteps.words(s)

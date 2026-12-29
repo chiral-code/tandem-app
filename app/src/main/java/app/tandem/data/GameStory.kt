@@ -11,7 +11,6 @@ import app.tandem.core.game.PairKind
 import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
 import app.tandem.core.game.SEATED_REACHES
-import app.tandem.core.game.Slots
 import app.tandem.core.game.canBeJustColor
 import app.tandem.core.session.Beat
 import app.tandem.core.session.CuesMove
@@ -49,7 +48,7 @@ object GameStory {
                 add(line(StoryPart("Keep "), StoryPart(name(0), StoryChoice.EXERCISE), StoryPart(" going the whole time.")))
             } else {
                 add(line(StoryPart("There are "), StoryPart("${setup.pairs} pairs", StoryChoice.PAIRS), StoryPart(" to remember.")))
-                Slots.build(setup.pairs).forEach { s ->
+                setup.slots().forEach { s ->
                     val key = GameFormatter.exerciseKeyWords(game, o, s, setup.cueLook) + if (game == Game.PATTERNS) " pattern" else ""
                     add(
                         StoryLine(

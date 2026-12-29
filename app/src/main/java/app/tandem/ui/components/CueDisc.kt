@@ -30,7 +30,7 @@ import app.tandem.ui.theme.Palette
 /** The color that fills the cue circle for a face: the key's own, or a plain dim one when the game hides the color. */
 fun Face.discColor(colorBlind: Boolean): Color = keyColor?.ui(colorBlind) ?: Palette.StageCard
 
-private val Face.keyColor: KeyColor?
+internal val Face.keyColor: KeyColor?
     get() = when (this) {
         is Face.Glyph -> color
         is Face.Swatch -> color

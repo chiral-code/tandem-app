@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tandem.core.game.GameFormatter
 import app.tandem.core.game.Position
-import app.tandem.core.game.Slots
 import app.tandem.core.game.isJustColor
 import app.tandem.core.moves.Move
 import app.tandem.core.moves.ShownMove
@@ -181,7 +180,7 @@ fun LoadedGameScreen(
 
         val lines = GameStory.tell(if (byTime) setup.copy(cues = null) else setup, seated) { id -> moves[id]?.let { ShownMove.of(it, settings.position).spoken } } +
             GameStory.moving(seated, settings.countBy == CountBy.VOICE)
-        val slots = Slots.build(setup.pairs)
+        val slots = setup.slots()
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
             lines.forEach { line ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -229,7 +228,7 @@ fun LoadedGameScreen(
 
 /** The half of a cue its exercise belongs to, drawn. */
 private fun storyFace(setup: GameSetup, slot: app.tandem.core.game.Slot): app.tandem.core.game.Face {
-    val sheet = GameFormatter.pairs(setup.game, setup.gameOptions, Slots.build(setup.pairs), emptyList(), Position.ON_THE_MOVE, setup.cueLook)
+    val sheet = GameFormatter.pairs(setup.game, setup.gameOptions, setup.slots(), emptyList(), Position.ON_THE_MOVE, setup.cueLook)
     return sheet.lines.getOrNull(slot.index)?.face
         ?: GameFormatter.keyFace(setup.game, setup.gameOptions, slot, setup.game.isJustColor(setup.gameOptions, setup.cueLook))
 }

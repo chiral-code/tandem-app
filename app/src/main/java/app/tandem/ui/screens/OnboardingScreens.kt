@@ -95,7 +95,7 @@ fun FontPickerContent(settings: Settings, onChange: ((Settings) -> Settings) -> 
             selected = settings.font == f,
             onClick = { onChange { it.copy(font = f) } },
             // The sample sits inside its own card, in its own font.
-            detail = "Teal circle, march two times",
+            detail = "Purple circle, march two times",
             detailStyle = TextStyle(fontFamily = familyFor(f), fontSize = MaterialTheme.typography.bodyLarge.fontSize),
         )
     }

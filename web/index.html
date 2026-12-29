@@ -233,8 +233,8 @@ const $ = id => document.getElementById(id);
 if (matchMedia('(max-width:700px)').matches) { const f = $('film'); f.className = 'tall'; f.width = 1080; f.height = 1920; f.poster = 'video/tour-tall.webp'; f.src = 'video/tour-tall.mp4'; }
 const shapes = {circle: 'M100 44a56 56 0 1 0 .01 0z', square: 'M50 50h100v100H50z', triangle: 'M100 42L156 148H44z'};
 const pairs = [
-  {color: 'Teal', shape: 'circle', fill: '#5FB3A8', shade: '#20544E', move: 'Marching in place', pic: 'march'},
-  {color: 'Blue', shape: 'square', fill: '#7F9FD6', shade: '#3B4E6E', move: 'Side steps', pic: 'side_steps'},
+  {color: 'Purple', shape: 'circle', fill: '#B38CE6', shade: '#4E3478', move: 'Marching in place', pic: 'march'},
+  {color: 'Blue', shape: 'square', fill: '#51AAE3', shade: '#1B4A68', move: 'Side steps', pic: 'side_steps'},
   {color: 'Yellow', shape: 'triangle', fill: '#BDA552', shade: '#5C4D1A', move: 'Squat', pic: 'squat'}];
 const svg = p => `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="100" fill="${p.fill}"/><path d="${shapes[p.shape]}" fill="${p.shade}"/></svg>`;
 const cue = $('cue'), face = cue.querySelector('.face'), pic = cue.querySelector('.pic'), words = $('words');

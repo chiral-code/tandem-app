@@ -116,7 +116,7 @@ fun AdjustedScreen(
                 "Add the reps challenge today",
                 addReps,
                 { addReps = it },
-                detail = "Only if you'd like a little more. Teal 2 means do it twice.",
+                detail = "Only if you'd like a little more. Purple 2 means do it twice.",
             )
         }
     }

@@ -1,5 +1,6 @@
 package app.tandem.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,21 +30,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.tandem.audio.VoiceListener
 import app.tandem.core.game.CountKind
 import app.tandem.core.game.CueLook
+import app.tandem.core.game.Face
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameCueGenerator
 import app.tandem.core.game.GameFormatter
 import app.tandem.core.game.GameGroup
 import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
 import app.tandem.core.game.PairDirection
 import app.tandem.core.game.PairKind
 import app.tandem.core.game.PairsSheet
@@ -84,6 +94,7 @@ import app.tandem.ui.components.Pills
 import app.tandem.ui.components.PlainSwitchRow
 import app.tandem.ui.components.PrimaryButton
 import app.tandem.ui.components.SecondaryButton
+import app.tandem.ui.components.keyColor
 import app.tandem.ui.components.rememberFoldGroup
 
 /**
@@ -334,7 +345,7 @@ internal fun extrasSummary(s: Settings): String {
 /** The pairs as this game shows them, with each exercise in the version the person does. */
 private fun pairsFor(settings: Settings, moves: Map<String, Move> = emptyMap()): PairsSheet {
     val o = settings.gameOptions
-    val slots = Slots.build(settings.pairs)
+    val slots = Slots.build(settings.pairs, colors = settings.slotColors)
     val names = slots.map { s -> moves[settings.slotMoves[s.index]]?.let { ShownMove.of(it, settings.position).spoken } ?: "Pick a move" }
     return GameFormatter.pairs(settings.game, o, slots, names, settings.position, settings.cueLook)
 }
@@ -455,6 +466,8 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
     val hold = if (settings.game == Game.GO_HOLD) GameCueGenerator.holdSlot(settings.pairs) else -1
     val ink = FaceInk.card()
     val wide = app.tandem.ui.components.wideText()
+    var coloring by rememberSaveable { mutableStateOf<Int?>(null) }
+    if (sheet.lines.any { it.face.keyColor != null }) Note("Tap a color to change it.")
     Column {
         sheet.lines.forEachIndexed { i, line ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -464,8 +477,12 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // The key is not written, because its picture is right there. Screen readers say it.
-                Box(Modifier.width(62.dp).semantics { contentDescription = line.label }, contentAlignment = Alignment.CenterStart) {
-                    KeyFace(line.face, settings.colorBlindPalette, 44.dp, ink)
+                if (line.face.keyColor != null) {
+                    ColorButton(line.label, coloring == i, { coloring = if (coloring == i) null else i }) { KeyFace(line.face, settings.colorBlindPalette, 44.dp, ink) }
+                } else {
+                    Box(Modifier.width(62.dp).semantics { contentDescription = line.label }, contentAlignment = Alignment.CenterStart) {
+                        KeyFace(line.face, settings.colorBlindPalette, 44.dp, ink)
+                    }
                 }
                 val change: @Composable () -> Unit = {
                     if (i != hold) {
@@ -486,6 +503,7 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
                     change()
                 }
             }
+            if (coloring == i && line.face.keyColor != null) ColorChoices(settings, i, onChange)
             if (i != hold && !onABeat && !oneMove) {
                 RepsControl(settings.slotReps[i], line.move) { n ->
                     onChange { s -> s.copy(slotReps = s.slotReps.mapIndexed { j, r -> if (j == i) n else r }) }
@@ -499,16 +517,24 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
         if (settings.shufflePairs) {
             Note("The pairs are shuffled when you start, and shown before the first cue.")
         } else {
-            sheet.links.forEach { link ->
+            // When the exercise goes with the letter or shape, its color is picked here instead.
+            val colorHere = sheet.lines.none { it.face.keyColor != null }
+            if (colorHere) Note("Tap a color to change it.")
+            sheet.links.forEachIndexed { i, link ->
                 Row(
-                    Modifier.semantics(mergeDescendants = true) { contentDescription = link.label },
+                    Modifier.semantics(mergeDescendants = !colorHere) { contentDescription = link.label },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     KeyFace(link.face, settings.colorBlindPalette, 40.dp, ink)
                     Icon(Icons.Outlined.Link, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    link.partner?.let { KeyFace(it, settings.colorBlindPalette, 40.dp, ink) }
+                    link.partner?.let { half ->
+                        if (colorHere) {
+                            ColorButton(link.label, coloring == i, { coloring = if (coloring == i) null else i }) { KeyFace(half, settings.colorBlindPalette, 40.dp, ink) }
+                        } else KeyFace(half, settings.colorBlindPalette, 40.dp, ink)
+                    }
                 }
+                if (colorHere && coloring == i) ColorChoices(settings, i, onChange)
             }
         }
     }
@@ -519,6 +545,47 @@ private fun PairsPanel(settings: Settings, moves: Map<String, Move>, onChange: (
         })
     }
     TextButton(onClick = { onChange { it.copy(slotMoves = SlotDefaults.moves, slotReps = Reps.forSlots(emptyList())) } }) { Text("Reset to gentle moves") }
+}
+
+/** A cue's picture that opens its color choices. The word under it says so, for anyone who might not guess. */
+@Composable
+private fun ColorButton(label: String, open: Boolean, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .widthIn(min = 62.dp)
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = if (open) "close its colors" else "change its color", onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                stateDescription = if (open) "Colors open" else "Colors closed"
+                onClick(if (open) "close its colors" else "change its color") { onClick(); true }
+            }
+            .padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        picture()
+        Text(if (open) "Close" else "Color", style = MaterialTheme.typography.labelLarge, textDecoration = TextDecoration.Underline, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Every color, by name. Each is used once, so picking one that is taken swaps the two pairs. */
+@Composable
+private fun ColorChoices(settings: Settings, slot: Int, onChange: ((Settings) -> Settings) -> Unit) {
+    val now = settings.slotColors
+    val ink = FaceInk.card()
+    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pills {
+            KeyColor.entries.forEach { c ->
+                Pill(c.word, now[slot % now.size] == c, { onChange { it.copy(slotColors = KeyColor.swapped(it.slotColors, slot, c)) } },
+                    leading = { KeyFace(Face.Swatch(c, plain = true), settings.colorBlindPalette, 24.dp, ink) })
+            }
+        }
+        Note("Each color is used once, so picking one that\u2019s taken swaps the two. The exercises stay where they are.")
+        if (settings.pairs > now.size) Note("There are ${now.size} colors, so later pairs use them again with another shape, letter or picture. Those change together.")
+        if (now != KeyColor.entries) TextButton(onClick = { onChange { it.copy(slotColors = KeyColor.entries) } }) { Text("Use the usual colors") }
+    }
 }
 
 /** What brings the next cue, and how long that takes. */
@@ -683,7 +750,7 @@ private fun ExtrasPanel(settings: Settings, onChange: ((Settings) -> Settings) -
         "Shuffle pairs",
         settings.shufflePairs,
         { on -> onChange { it.copy(shufflePairs = on) } },
-        detail = "New pairings each session, like \u201cToday, teal is C\u201d. Exercises stay with their colors.",
+        detail = "New pairings each session, like \u201cToday, purple is C\u201d. Exercises stay with their colors.",
     )
     if (settings.canHaveRepsChallenge() && LocalLimits.current.repsChallenge) PlainSwitchRow(
         "Reps challenge",

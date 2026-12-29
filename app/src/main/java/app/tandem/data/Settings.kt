@@ -4,6 +4,7 @@ import app.tandem.core.checkin.ProtectEnergy
 import app.tandem.core.game.CueLook
 import app.tandem.core.game.Game
 import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
 import app.tandem.core.game.Position
 import app.tandem.core.game.Recall
 import app.tandem.core.game.Reps
@@ -91,9 +92,11 @@ data class Settings(
     val slotMoves: List<String> = SlotDefaults.moves,
     /** How many of each key's exercise to do per cue, by slot. Always four, like the exercises. */
     val slotReps: List<Int> = Reps.forSlots(emptyList()),
+    /** The color of each pair, in order. Every color once; past six pairs they come round again. */
+    val slotColors: List<KeyColor> = KeyColor.entries,
     /** Pairs shown before each round, and "Show the exercise" during it. */
     val pairHints: Boolean = true,
-    /** New pairings each session ("Today, teal is C"). */
+    /** New pairings each session ("Today, purple is C"). */
     val shufflePairs: Boolean = false,
     val repsChallenge: Boolean = false,
     val cueVoice: CueVoice = CueVoice.SCREEN,

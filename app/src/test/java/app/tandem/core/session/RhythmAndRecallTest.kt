@@ -33,7 +33,7 @@ class BeatTest {
         many.forEach { s -> assertEquals(s.coloredShape, listOf(s.index), Recall.heard("um ${s.coloredShape} please", choices)) }
         assertEquals(listOf(0, 7), Recall.heard("${many[0].coloredShape} then ${many[7].coloredShape}", choices))
         // One word could be any of several, so nothing is guessed.
-        assertEquals(emptyList<Int>(), Recall.heard("teal", choices))
+        assertEquals(emptyList<Int>(), Recall.heard("purple", choices))
     }
 
     @Test
@@ -216,8 +216,8 @@ class RecallTest {
     @Test
     fun answersAreHeardByTheirTellingWords() {
         fun heard(g: Game, said: String, o: GameOptions = GameOptions(pairs = 4)) = Recall.heard(said, Recall.choices(g, o, slots, CueLook.COLOR_AND_SHAPE))
-        assertEquals(listOf(0, 1, 2), heard(Game.COLORED_SHAPES, "teal circle, blue square and yellow triangle"))
-        assertEquals(listOf(3, 0), heard(Game.COLORS, "um pink then teal"))
+        assertEquals(listOf(0, 1, 2), heard(Game.COLORED_SHAPES, "purple circle, blue square and yellow triangle"))
+        assertEquals(listOf(3, 0), heard(Game.COLORS, "um pink then purple"))
         assertEquals(listOf(0, 3), heard(Game.PICTURES, "apple duck"))
         assertEquals(listOf(6, 1, 3), heard(Game.COUNT_RECALL, "seven 2 for"))
         assertEquals(listOf(0, 1, 7), heard(Game.COUNT_RECALL, "a f ess", GameOptions(countKind = CountKind.LETTERS)))

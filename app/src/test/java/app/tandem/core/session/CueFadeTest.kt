@@ -88,7 +88,7 @@ class CueFadeTest {
         // Old cue at 1 − t, new cue at t, both laid straight over the stage: the overlap
         // dips toward the stage and back up. The screen avoids this by adding the new
         // cue in its own layer; this shows the check would catch it.
-        val old = KeyColor.TEAL.argb
+        val old = KeyColor.PURPLE.argb
         val new = KeyColor.BLUE.argb
         val run = CueFade.samples(CueFade.DEFAULT_MS).map { t ->
             val under = Contrast.mix(stage, old, 1 - t)

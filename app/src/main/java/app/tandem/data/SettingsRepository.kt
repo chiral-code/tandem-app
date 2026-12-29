@@ -2,6 +2,7 @@ package app.tandem.data
 
 import android.content.Context
 import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
 import app.tandem.core.game.Reps
 import app.tandem.core.game.Slots
 import app.tandem.core.moves.Equipment
@@ -80,6 +81,7 @@ object SettingsCodec {
         // Keys added since these were saved start with a move that suits how the person moves.
         slotMoves = app.tandem.core.moves.MoveFit.startingMoves(moveAbilities).mapIndexed { i, start -> slotMoves.getOrNull(i) ?: start },
         slotReps = Reps.forSlots(slotReps),
+        slotColors = KeyColor.arranged(slotColors),
     )
 }
 

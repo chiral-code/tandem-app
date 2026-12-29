@@ -1,6 +1,7 @@
 package app.tandem.data
 
 import app.tandem.core.game.GameOptions
+import app.tandem.core.game.KeyColor
 import app.tandem.core.moves.SlotDefaults
 import app.tandem.core.program.CodeText
 import app.tandem.core.program.ProgramLimits
@@ -56,5 +57,7 @@ object GameCode {
         paceSec = Pace.clamp(s.paceSec),
         beatSec = Beat.clamp(s.beatSec, s.game),
         roundSec = RoundLength.clamp(s.roundSec),
+        // The usual colors stay out, so the code is short and the other person keeps their own.
+        colors = s.colors?.let(KeyColor::arranged)?.takeIf { it != KeyColor.entries },
     ).normalized()
 }

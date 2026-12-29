@@ -93,10 +93,10 @@ class LoadedGameUiTest : UiTestBase() {
         waitFor("You remember 4\u00A0cues at a time.")
 
         // An exercise goes straight to the list to pick from, and back.
-        val teal = rule.onAllNodesWithText("Teal circle means", substring = true).onFirst().fetchSemanticsNode()
+        val purple = rule.onAllNodesWithText("Purple circle means", substring = true).onFirst().fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
-        tapWords(teal, teal.removePrefix("Teal circle means ").substringBeforeLast(","))
-        rule.waitUntil(15_000) { rule.onAllNodesWithContentDescription("Pick a move for Teal circle").fetchSemanticsNodes().isNotEmpty() }
+        tapWords(purple, purple.removePrefix("Purple circle means ").substringBeforeLast(","))
+        rule.waitUntil(15_000) { rule.onAllNodesWithContentDescription("Pick a move for Purple circle").fetchSemanticsNodes().isNotEmpty() }
         back()
         waitFor("You remember 4\u00A0cues at a time.")
 
@@ -128,6 +128,25 @@ class LoadedGameUiTest : UiTestBase() {
         }
         waitFor("Session done")
         assertTrue(exists("You picked 2 cues"))
+    }
+
+    @Test
+    fun aColorCanBePickedAndSwapsWithTheOneItTakes() {
+        launch { ready(it).copy(askToSaveGames = false, game = Game.COLORED_SHAPES) }
+        tap("Start"); tap("Skip all"); tap("Next"); tap("Your pairs")
+        rule.onNodeWithContentDescription("Purple circle").performScrollTo().performClick()
+        waitFor("Orange")
+        tap("Blue")
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Blue circle").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("the two swapped", rule.onAllNodesWithContentDescription("Purple square").fetchSemanticsNodes().isNotEmpty())
+        tap("Use the usual colors")
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Purple circle").fetchSemanticsNodes().isNotEmpty() }
+        // Teal is far from the first three, so it comes in and purple waits.
+        tap("Teal")
+        rule.onNodeWithContentDescription("Teal circle").performScrollTo().performClick()
+        tap("Start the game")
+        waitFor("Here are your pairs")
+        assertTrue(rule.onAllNodesWithText("Teal circle", substring = true).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithContentDescription("Teal circle", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

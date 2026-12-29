@@ -94,8 +94,8 @@ class AppFlowTest : UiTestBase() {
         tap("Start the game")
         waitFor("Here are your pairs")
         // Just the color and the exercise: the name is there for screen readers only.
-        assertTrue(!exists("Teal"))
-        assertTrue(rule.onAllNodesWithContentDescription("Teal").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(!exists("Purple"))
+        assertTrue(rule.onAllNodesWithContentDescription("Purple").fetchSemanticsNodes().isNotEmpty())
         assertTrue(exists("15 reps", substring = true))
         // Fifteen reps are still one tap.
         tap("Start")

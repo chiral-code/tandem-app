@@ -25,6 +25,8 @@ enum class KeyPattern(val word: String, val phrase: String) {
  * Six is as many as stay easy to tell apart, and name, in both sets.
  * Names stay the same in both sets. No saturated red.
  *
+ * The order is the one new games start with. Teal comes last, because it sits closest to blue.
+ *
  * The shade is a deeper tone of the same hue, for the shape, pattern, letter or
  * picture drawn on the color. It is at least 3:1 on its color: enough for
  * graphics and large letters, but not for small text.
@@ -37,12 +39,12 @@ enum class KeyColor(
     val colorBlindShade: Long,
     val pattern: KeyPattern,
 ) {
-    TEAL("Teal", 0xFF5FB3A8, 0xFF20544E, 0xFF009E73, 0xFF00402F, KeyPattern.HALF),
-    BLUE("Blue", 0xFF7F9FD6, 0xFF3B4E6E, 0xFF56B4E9, 0xFF3B5B6D, KeyPattern.WAVES),
+    PURPLE("Purple", 0xFFB38CE6, 0xFF4E3478, 0xFFA56CF0, 0xFF32105E, KeyPattern.PLUS),
+    BLUE("Blue", 0xFF51AAE3, 0xFF1B4A68, 0xFF56B4E9, 0xFF3B5B6D, KeyPattern.WAVES),
     YELLOW("Yellow", 0xFFBDA552, 0xFF5C4D1A, 0xFFB9AE32, 0xFF58520E, KeyPattern.DOTS),
     PINK("Pink", 0xFFC990B4, 0xFF78305D, 0xFFCC79A7, 0xFF701F4C, KeyPattern.PETALS),
     ORANGE("Orange", 0xFFE58E62, 0xFF6F3A1C, 0xFFCF7040, 0xFF4B3220, KeyPattern.RING),
-    PURPLE("Purple", 0xFFB38CE6, 0xFF4E3478, 0xFFA56CF0, 0xFF32105E, KeyPattern.PLUS),
+    TEAL("Teal", 0xFF4FB48E, 0xFF1C5140, 0xFF009E73, 0xFF00402F, KeyPattern.HALF),
     ;
 
     fun argb(colorBlindPalette: Boolean): Long = if (colorBlindPalette) colorBlindArgb else argb
@@ -51,6 +53,19 @@ enum class KeyColor(
 
     /** "Blue, waves pattern": the color word and its pattern, together. */
     val withPattern: String get() = "$word, ${pattern.word} pattern"
+
+    companion object {
+        /** Someone's own order when it holds every color once, otherwise the usual one. */
+        fun arranged(colors: List<KeyColor>?): List<KeyColor> =
+            colors?.takeIf { it.size == entries.size && it.toSet().size == entries.size } ?: entries
+
+        /** Gives [slot] this [color]. Whichever pair had it takes the other one, so no color is used twice. */
+        fun swapped(colors: List<KeyColor>, slot: Int, color: KeyColor): List<KeyColor> {
+            val now = arranged(colors)
+            val at = slot % now.size
+            return now.map { if (it == color) now[at] else if (it == now[at]) color else it }
+        }
+    }
 }
 
 enum class KeyShape(val word: String) {
@@ -89,8 +104,8 @@ enum class KeyPicture(val word: String) {
 /**
  * One pairing: a color (with its pattern), a shape, a letter and a picture. Past six pairs the
  * colors come round again with other shapes, so a color and its shape together are still one of a kind.
- * Each slot has one exercise. Colors never move between slots, so the
- * exercise you picked for teal stays with teal; shuffling only moves the
+ * Each slot has one exercise. Colors only move when someone picks them, so the
+ * exercise you picked for purple stays with purple; shuffling only moves the
  * shapes, letters and pictures around.
  */
 data class Slot(
@@ -100,10 +115,10 @@ data class Slot(
     val letter: String,
     val picture: KeyPicture,
 ) {
-    /** "Teal circle" */
+    /** "Purple circle" */
     val coloredShape: String get() = "${color.word} ${shape.word}"
 
-    /** "Teal A" */
+    /** "Purple A" */
     val coloredLetter: String get() = "${color.word} $letter"
 }
 
@@ -119,9 +134,10 @@ object Slots {
 
     /**
      * The slots in play. With [shuffleSeed] set, shapes, letters and pictures
-     * get new partners for the session ("Today, teal is C").
+     * get new partners for the session ("Today, purple is C"). [colors] is someone's own order.
      */
-    fun build(pairs: Int, shuffleSeed: Long? = null): List<Slot> {
+    fun build(pairs: Int, shuffleSeed: Long? = null, colors: List<KeyColor> = KeyColor.entries): List<Slot> {
+        val palette = KeyColor.arranged(colors)
         val n = pairs.coerceIn(MIN_PAIRS, MAX_PAIRS)
         val idx = (0 until n).toList()
         val r = shuffleSeed?.let { Random(it) }
@@ -129,13 +145,13 @@ object Slots {
         val shapes = order(idx.take(KeyShape.entries.size))
         val letters = order()
         val pictures = order()
-        val colors = KeyColor.entries.size
+        val around = palette.size
         return idx.map { i ->
             Slot(
                 index = i,
-                color = KeyColor.entries[i % colors],
+                color = palette[i % around],
                 // One shape further along each time a color comes round again.
-                shape = KeyShape.entries[shapes[(i % colors + i / colors) % shapes.size]],
+                shape = KeyShape.entries[shapes[(i % around + i / around) % shapes.size]],
                 letter = LETTERS[letters[i]],
                 picture = KeyPicture.entries[pictures[i]],
             )
