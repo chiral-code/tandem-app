@@ -364,6 +364,8 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                         app.deleteAllData()
                         nav.navigate(Routes.WELCOME) { popUpTo(0) }
                     },
+                    log = log,
+                    onClearLog = app::clearLog,
                     onPrivacy = { nav.navigate(Routes.PRIVACY_AGAIN) },
                     onSetUpAgain = { nav.navigate(Routes.SETUP_FONT) },
                     program = app.program.collectAsStateWithLifecycle().value,
@@ -416,7 +418,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                     onRenameSaved = app::renameGame,
                     onDeleteSaved = app::deleteGame,
                     moves = moveMap,
-                    onAddGame = { g -> app.saveGame(g.name, g.setup) },
+                    onAddGame = app::saveDesigned,
                 )
             }
             composable(Routes.GAME_SETUP) {
@@ -435,7 +437,7 @@ private fun AppNav(app: AppViewModel, session: SessionViewModel, s: Settings) {
                         l,
                         onStart = {
                             l.game?.let { g ->
-                                app.playLoaded(g.setup) {
+                                app.playLoaded(g) {
                                     askedBeforeStart = false
                                     playingLoaded = true
                                     nav.navigate(Routes.BEFORE_START)

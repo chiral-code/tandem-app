@@ -137,7 +137,7 @@ fun PickGameScreen(
         if (savedGames.isNotEmpty()) {
             SavedGamesSection(savedGames, settings.colorBlindPalette, onPlaySaved, onRenameSaved, onDeleteSaved)
         }
-        AddGameCode({ moves[it]?.name }, savedGames, onAddGame)
+        AddGameCode(moves, savedGames, onAddGame)
         Column {
             Text(
                 if (savedGames.isEmpty()) "Pick a game" else "Or pick a game",

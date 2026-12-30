@@ -3,11 +3,15 @@ package app.tandem.ui.screens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.remember
+import app.tandem.core.moves.CustomMove
+import app.tandem.core.moves.Move
+import app.tandem.core.program.CodeText
 import app.tandem.core.program.ProgramCode
 import app.tandem.data.DesignedGame
 import app.tandem.data.GameCode
 import app.tandem.data.GameStory
 import app.tandem.ui.clinic.CodePicture
+import app.tandem.ui.clinic.LocalLimits
 import app.tandem.ui.components.Note
 import app.tandem.ui.components.MicButton
 import androidx.compose.foundation.BorderStroke
@@ -272,13 +276,15 @@ private fun EditCard(g: SavedGame, colorBlind: Boolean, onRename: () -> Unit, on
 
 /** A game someone designed, on the webpage or another phone: paste its code, read what it is, then decide. */
 @Composable
-fun AddGameCode(moveName: (String) -> String?, saved: List<SavedGame>, onSave: (DesignedGame) -> Unit) {
+fun AddGameCode(moves: Map<String, Move>, saved: List<SavedGame>, onSave: (DesignedGame) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     LinkButton("Add a game code") { text = ""; open = true }
     if (!open) return
     val game = remember(text) { GameCode.decode(text) }
-    val already = remember(game, saved) { game?.let { g -> saved.firstOrNull { it.setup.same(g.setup) } } }
+    val fresh = game?.newMoves(moves).orEmpty()
+    val already = game?.takeIf { fresh.isEmpty() }?.on(moves)?.let { here -> saved.firstOrNull { it.setup.same(here) } }
+    val programPicks = LocalLimits.current.moves != null
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(game?.name ?: "Add a game code") },
@@ -286,11 +292,13 @@ fun AddGameCode(moveName: (String) -> String?, saved: List<SavedGame>, onSave: (
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (game == null) {
                     Note("For a game designed on the Tandem webpage or shared from another phone. Paste its link or code, or type the code. Spaces, dashes and small letters are all fine.")
-                    OutlinedTextField(text, { text = it.take(4_000) }, label = { Text("Game code") }, maxLines = 5, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(text, { text = it.take(CodeText.MAX_TEXT) }, label = { Text("Game code") }, maxLines = 5, modifier = Modifier.fillMaxWidth())
                     if (ProgramCode.decode(text) != null) Note("That's a program code. Add it in Settings, under Programs and clinicians.")
                     else if (text.isNotBlank()) Note("Not a whole code yet. It starts with TANDEMG1. If it looks finished, check it for a missing or changed letter.")
                 } else {
-                    GameStory.tell(game.setup, moveName = moveName).forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+                    val written = game.ownMoves
+                    GameStory.tell(game.setup) { id -> (written[id] ?: moves[id])?.name }.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+                    if (fresh.isNotEmpty() && !programPicks) WrittenForIt("Saving it also adds these to your own moves:", fresh)
                     if (already != null) Text(
                         "You already have this game. It's in your saved games as \u201c${already.name}\u201d.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -302,6 +310,16 @@ fun AddGameCode(moveName: (String) -> String?, saved: List<SavedGame>, onSave: (
         confirmButton = { if (game != null && already == null) TextButton(onClick = { open = false; onSave(game) }) { Text("Save this game") } },
         dismissButton = { TextButton(onClick = { open = false }) { Text(if (already != null) "Close" else "Not now") } },
     )
+}
+
+/** Exercises someone wrote for a game, with how to do each one. */
+@Composable
+internal fun WrittenForIt(intro: String, own: List<CustomMove>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(intro, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        own.forEach { Text("${it.name}: ${it.line}", style = MaterialTheme.typography.bodyLarge) }
+        Note("Whoever made this game wrote them. Check new moves with your clinician.")
+    }
 }
 
 /** Asked on the way to the check-in when the setup isn't saved yet. */

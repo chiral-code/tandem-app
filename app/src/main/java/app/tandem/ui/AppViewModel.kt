@@ -21,6 +21,7 @@ import app.tandem.core.moves.CustomMove
 import app.tandem.core.moves.CustomMoves
 import app.tandem.core.moves.Move
 import app.tandem.data.CustomMoveStore
+import app.tandem.data.DesignedGame
 import app.tandem.core.session.AdjustedPlan
 import app.tandem.core.session.DayAdjuster
 import app.tandem.core.session.SessionGoal
@@ -265,9 +266,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         play(if (amountDate == LocalDate.now()) game.setup.copy(cues = null) else game.setup, then)
 
     /** A game from a QR code or a link. If it has a number of cues, "How much today?" starts there. */
-    fun playLoaded(setup: GameSetup, then: () -> Unit) {
-        if (setup.cues != null) { _todayMinutes.value = null; amountDate = null }
-        play(setup, then)
+    fun playLoaded(game: DesignedGame, then: () -> Unit) {
+        if (game.setup.cues != null) { _todayMinutes.value = null; amountDate = null }
+        viewModelScope.launch { play(bring(game), then) }
+    }
+
+    /** Keeps a game from a code with the saved games. */
+    fun saveDesigned(game: DesignedGame) {
+        viewModelScope.launch {
+            val setup = bring(game)
+            if (store().matching(setup) == null) store().save(game.name, setup)
+        }
+    }
+
+    /**
+     * The game's setup, ready for this phone. Exercises written for it join this person's own moves,
+     * unless their program picks the exercises.
+     */
+    private suspend fun bring(game: DesignedGame): GameSetup {
+        val library = moveRepo.all()
+        val own = customStore()
+        suspend fun here() = (own.moves.first().map(CustomMoves::toMove) + library).associateBy { it.id }
+        if (limits.moves == null) game.newMoves(here()).forEach { own.add(it) }
+        val now = here()
+        // The next screen names every exercise, so it waits until it can.
+        withTimeoutOrNull(2_000) { moves.first { list -> list.size >= now.size } }
+        return game.on(now)
     }
 
     fun play(setup: GameSetup, then: () -> Unit) {
@@ -358,6 +382,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveSession(record: SessionRecord) {
         viewModelScope.launch { logRepo.upsertSession(record) }
+    }
+
+    fun clearLog(parts: Set<app.tandem.core.log.LogPart>) {
+        viewModelScope.launch {
+            logRepo.clear(parts)
+            // Worse days go with the sessions, so the quiet days before "a little more" start over.
+            if (app.tandem.core.log.LogPart.SESSIONS in parts) {
+                updateSettings { if (it.protectEnergy) it.copy(protectSince = LocalDate.now().toString()) else it }
+            }
+        }
     }
 
     fun deleteAllData() {

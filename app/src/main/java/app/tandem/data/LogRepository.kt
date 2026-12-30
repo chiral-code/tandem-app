@@ -5,6 +5,7 @@ import app.tandem.core.checkin.CheckIn
 import app.tandem.core.log.Activities
 import app.tandem.core.log.ActivityRecord
 import app.tandem.core.log.LogData
+import app.tandem.core.log.LogPart
 import app.tandem.core.log.SessionRecord
 import app.tandem.core.progress.CheckUpResult
 import app.tandem.data.db.LogMapping
@@ -68,6 +69,12 @@ class LogRepository(context: Context) {
     suspend fun deleteActivity(id: Long) {
         val s = StorageProvider.get(context)
         s.db.activities().delete(s.profileId, id)
+    }
+
+    /** Clears the picked parts for the person in use. Games, moves and settings stay. */
+    suspend fun clear(parts: Set<LogPart>) {
+        val s = StorageProvider.get(context)
+        s.db.erase().log(s.profileId, parts)
     }
 
     /** Adds a session, or replaces the one with the same id (savedAtMillis). */

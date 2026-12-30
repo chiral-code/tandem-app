@@ -1,6 +1,7 @@
 package app.tandem.data.db
 
 import androidx.room.Dao
+import app.tandem.core.log.LogPart
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -63,6 +64,15 @@ abstract class EraseDao {
     @Query("DELETE FROM activity WHERE profileId = :id") abstract suspend fun activities(id: Long)
     @Query("DELETE FROM program WHERE profileId = :id") abstract suspend fun program(id: Long)
     @Query("DELETE FROM profile WHERE id = :id") abstract suspend fun profile(id: Long)
+
+    /** Only the picked parts of the log. A session's rests, stops and next-day answers go with it. */
+    @Transaction
+    open suspend fun log(id: Long, parts: Set<LogPart>) {
+        if (LogPart.CHECK_INS in parts) checkIns(id)
+        if (LogPart.SESSIONS in parts) { rounds(id); stops(id); sessions(id); nextDay(id) }
+        if (LogPart.ACTIVITIES in parts) activities(id)
+        if (LogPart.CHECK_UPS in parts) checkUps(id)
+    }
 
     /** Everything the person made. Their program and the profile itself stay. */
     @Transaction

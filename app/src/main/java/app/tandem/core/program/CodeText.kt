@@ -17,8 +17,8 @@ object CodeText {
     private const val CHECK_BYTES = 4
 
     /** Far more than any real code needs; a made-up one can't fill the memory. */
-    private const val MAX_TEXT = 4_000
-    private const val MAX_BYTES = 16_384
+    const val MAX_TEXT = 12_000
+    private const val MAX_BYTES = 32_768
 
     fun encode(prefix: String, bytes: ByteArray): String {
         val packed = deflate(bytes)

@@ -22,6 +22,10 @@ object CustomMoves {
 
     fun isCustom(moveId: String): Boolean = moveId.startsWith(PREFIX)
 
+    /** The same move, whoever wrote it and wherever it is kept. */
+    fun same(a: Move, b: Move): Boolean =
+        a.name == b.name && a.line == b.line && a.seatedOption == b.seatedOption && a.position == b.position && a.effort == b.effort
+
     /** Every move needs a seated option; this one is used when none is written. */
     fun defaultSeatedLine(seated: Boolean): String =
         if (seated) "Already seated. In a wheelchair, set the brakes first."

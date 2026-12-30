@@ -38,10 +38,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.tandem.core.game.Game
+import app.tandem.core.game.GameCueGenerator
 import app.tandem.core.game.GameFormatter
 import app.tandem.core.game.Position
 import app.tandem.core.game.isJustColor
 import app.tandem.core.moves.Move
+import app.tandem.core.moves.MoveFilter
 import app.tandem.core.moves.ShownMove
 import app.tandem.data.CountBy
 import app.tandem.data.GameSetup
@@ -144,8 +147,9 @@ fun LoadedGameScreen(
     val designed = loaded.game ?: return
     val limits = LocalLimits.current
     val setup = GameSetup.from(settings)
+    val made = designed.on(moves)
     // What loading it gives this person: their program and Protect my energy can only make it gentler.
-    val asLoaded = GameSetup.from(limits.apply(designed.setup.applyTo(settings)))
+    val asLoaded = GameSetup.from(limits.apply(made.applyTo(settings)))
     val untouched = asLoaded.same(setup)
     val seated = settings.position == Position.SEATED
     val ready = settings.readyToPlay()
@@ -176,7 +180,7 @@ fun LoadedGameScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Note("Tap any underlined words to change them, or leave it just as it is.")
-        if (!asLoaded.matches(designed.setup) || (asLoaded.cues ?: 0) < (designed.setup.cues ?: 0)) Note("It\u2019s a little gentler than it was made, to fit your program or Protect my energy.")
+        if (!asLoaded.matches(made) || (asLoaded.cues ?: 0) < (made.cues ?: 0)) Note("It\u2019s a little gentler than it was made, to fit your program or Protect my energy.")
 
         val lines = GameStory.tell(if (byTime) setup.copy(cues = null) else setup, seated) { id -> moves[id]?.let { ShownMove.of(it, settings.position).spoken } } +
             GameStory.moving(seated, settings.countBy == CountBy.VOICE)
@@ -206,9 +210,12 @@ fun LoadedGameScreen(
                 }
             }
         }
+        val more = pastUsual(setup, moves, settings)
+        if (more.isNotEmpty()) Note("Past your usual starting level: ${more.joinToString(", ")}. Tap a name above to pick a different one.")
+        if (designed.own.isNotEmpty() && limits.moves == null) WrittenForIt("Written for this game, and now with your own moves:", designed.own)
         if (!untouched) {
             Note("You\u2019ve made it your own. This puts it back as it came.")
-            SecondaryButton("Undo my changes", { onChange { designed.setup.applyTo(it) } })
+            SecondaryButton("Undo my changes", { onChange { made.applyTo(it) } })
         }
     }
 
@@ -225,6 +232,17 @@ fun LoadedGameScreen(
         )
     }
 }
+
+/** Exercises in this game that this person's starting level and equipment would not have shown them. */
+private fun pastUsual(setup: GameSetup, moves: Map<String, Move>, s: Settings): List<String> =
+    setup.moves.take(setup.pairs)
+        .filterIndexed { i, _ -> (setup.game != Game.GO_HOLD || i != GameCueGenerator.holdSlot(setup.pairs)) && (setup.game != Game.COUNT_RECALL || i == 0) }
+        .distinct()
+        // With jumping off, a jump is played as a step anyway.
+        .filter { it !in MoveFilter.stepSwap || s.options.jumping }
+        .mapNotNull { moves[it] }
+        .filterNot { MoveFilter.allows(it, s.moveLevel, s.options) }
+        .map { it.name }
 
 /** The half of a cue its exercise belongs to, drawn. */
 private fun storyFace(setup: GameSetup, slot: app.tandem.core.game.Slot): app.tandem.core.game.Face {

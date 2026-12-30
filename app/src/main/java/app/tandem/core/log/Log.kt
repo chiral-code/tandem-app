@@ -77,6 +77,33 @@ data class LogData(
     val activities: List<ActivityRecord> = emptyList(),
 )
 
+/** The parts of the log someone can clear by themselves. */
+enum class LogPart(val title: String, private val one: String, private val many: String) {
+    CHECK_INS("Check-ins", "check-in", "check-ins"),
+    /** With their rests, stops, and the answers about the days after. */
+    SESSIONS("Sessions", "session", "sessions"),
+    ACTIVITIES("Activities", "activity", "activities"),
+    CHECK_UPS("Check-ups", "check-up", "check-ups"),
+    ;
+
+    fun count(log: LogData): Int = when (this) {
+        CHECK_INS -> log.checkIns.size
+        SESSIONS -> log.sessions.size
+        ACTIVITIES -> log.activities.size
+        CHECK_UPS -> log.checkUps.size
+    }
+
+    companion object {
+        fun inside(log: LogData): List<LogPart> = entries.filter { it.count(log) > 0 }
+
+        /** "12 check-ins, 1 session and 2 activities" */
+        fun words(parts: Collection<LogPart>, log: LogData): String {
+            val each = entries.filter { it in parts }.map { p -> p.count(log).let { "$it ${if (it == 1) p.one else p.many}" } }
+            return if (each.size < 2) each.joinToString() else each.dropLast(1).joinToString(", ") + " and " + each.last()
+        }
+    }
+}
+
 /** Plain counts for a month. A record, never a score. */
 data class MonthStats(
     val checkInDays: Int,

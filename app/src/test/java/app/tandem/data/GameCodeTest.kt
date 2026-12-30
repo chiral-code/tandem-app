@@ -13,6 +13,13 @@ import app.tandem.core.game.KeyColor
 import app.tandem.core.game.PairDirection
 import app.tandem.core.game.PairKind
 import app.tandem.core.moves.AdaptiveSet
+import app.tandem.core.moves.CustomMove
+import app.tandem.core.moves.CustomMoves
+import app.tandem.core.moves.Effort
+import app.tandem.core.moves.ExerciseEntry
+import app.tandem.core.moves.ExerciseMapper
+import app.tandem.core.moves.Move
+import app.tandem.core.moves.MoveLevel
 import app.tandem.core.moves.RehabSet
 import app.tandem.core.moves.SlotDefaults
 import app.tandem.core.program.CodeText
@@ -21,6 +28,7 @@ import app.tandem.core.program.ProgramLimits
 import app.tandem.core.session.CuesMove
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.decoder.Decoder
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -40,6 +48,13 @@ import kotlin.random.Random
 
 class GameCodeTest {
 
+    private val entries = Json { ignoreUnknownKeys = true }
+        .decodeFromString(ListSerializer(ExerciseEntry.serializer()), File("src/main/assets/exercises.json").readText())
+
+    /** Every exercise that comes with the app, in the order the app lists them. */
+    private val everyMove: List<Move> = (RehabSet.all + AdaptiveSet.all).distinctBy { it.id } + entries.map(ExerciseMapper::toMove)
+    private val phone = everyMove.associateBy { it.id }
+
     private fun any(r: Random) = GameSetup.from(
         Settings(
             game = Game.entries.random(r),
@@ -47,7 +62,7 @@ class GameCodeTest {
                 r.nextInt(2, 5), PairKind.entries.random(r), PairDirection.entries.random(r), r.nextInt(2, 8), r.nextInt(2, 5), r.nextInt(1, 3),
                 CountKind.entries.random(r), r.nextInt(3, 8), if (r.nextBoolean()) listOf("Window", "Couch") else emptyList(),
             ),
-            slotMoves = List(20) { ProgramLimits.SHARED_MOVES.random(r) },
+            slotMoves = List(20) { everyMove.random(r).id },
             slotReps = List(20) { r.nextInt(1, 16) },
             pairHints = r.nextBoolean(), shufflePairs = r.nextBoolean(), repsChallenge = r.nextBoolean(),
             cueVoice = CueVoice.entries.random(r), cueLook = CueLook.entries.random(r),
@@ -101,7 +116,7 @@ class GameCodeTest {
         assertNull(GameCode.decode(code("""{"setup":{"game":"NO_SUCH_GAME"}}""")))
     }
 
-    private fun nameOf(id: String) = (RehabSet.all + AdaptiveSet.all).firstOrNull { it.id == id }?.name
+    private fun nameOf(id: String) = phone[id]?.name
 
     @Test
     fun aGameOpensFromItsQrCodeItsLinkAndThePagesButton() {
@@ -194,9 +209,62 @@ class GameCodeTest {
         assertEquals(listOf(SlotDefaults.moves[0], "squat", "march"), GameCode.decode(GameCode.encode(DesignedGame("x", s)))!!.setup.moves)
     }
 
+    @Test
+    fun everyExerciseInTheAppCanTravel() {
+        assertEquals("no two share an id", everyMove.size, phone.size)
+        everyMove.map { it.id }.chunked(20).forEach { ids ->
+            val s = GameSetup.from(Settings(game = Game.COLORED_LETTERS, gameOptions = GameOptions(pairs = ids.size.coerceAtLeast(2)), slotMoves = ids + SlotDefaults.moves.drop(ids.size)))
+            assertFalse(GameCode.leavesMovesBehind(s))
+            val back = GameCode.decode(GameCode.encode(DesignedGame("All", s)))!!
+            assertEquals(s.moves, back.setup.moves)
+            assertEquals(s.moves, back.on(phone).moves)
+        }
+        // One this phone has never heard of becomes a gentle one, once the list can be checked.
+        val newer = DesignedGame("Newer", GameSetup.from(Settings(slotMoves = listOf("db_Not_Made_Yet") + SlotDefaults.moves.drop(1))))
+        assertEquals(SlotDefaults.moves[0], GameCode.decode(GameCode.encode(newer))!!.on(phone).moves[0])
+    }
+
+    private val wave = CustomMove(0, "Big wave", "Wave one arm overhead, slowly.", seated = false, effort = Effort.MEDIUM, seatedLine = "Wave from your chair.")
+    private val sway = CustomMove(0, "Sway", "Lean side to side.", seated = true, effort = Effort.LOWER)
+
+    @Test
+    fun exercisesWrittenForAGameTravelWithItAndJoinYourOwn() {
+        val g = DesignedGame("Mine", GameSetup.from(Settings(slotMoves = listOf("own_1", "march", "own_0") + SlotDefaults.moves.drop(3))), listOf(wave, sway))
+        val back = GameCode.decode(GameCode.encode(g))!!
+        assertEquals(listOf(sway, wave), back.own)
+        assertEquals(listOf("Sway", "Marching in place", "Big wave"), back.setup.moves.map { (back.ownMoves[it] ?: phone[it])!!.name })
+        // Not on this phone yet: both are new, and until they are added a gentle one stands in.
+        assertEquals(listOf(sway, wave), back.newMoves(phone))
+        assertEquals(listOf(SlotDefaults.moves[0], "march", SlotDefaults.moves[2]), back.on(phone).moves)
+        // One is here already, under this phone's own id, and isn't added twice.
+        val here = phone + CustomMoves.toMove(wave.copy(id = 7)).let { it.id to it }
+        assertEquals(listOf(sway), back.newMoves(here))
+        assertEquals("custom_7", back.on(here).moves[2])
+        assertEquals("one with other words is a different one", listOf(sway, wave), back.newMoves(phone + CustomMoves.toMove(wave.copy(id = 7, line = "Other.")).let { it.id to it }))
+    }
+
+    @Test
+    fun aMadeUpExerciseIsTidiedLikeOneTypedHere() {
+        val json = """{"name":"x","own":[{"name":"  ","line":"a"},{"name":"${"n".repeat(90)}","line":"${"l".repeat(900)}\u0007","effort":"HUGE"},{"name":"Unused","line":"b"}],
+            "setup":{"game":"COLORS","gameOptions":{"pairs":3},"moves":["own_0","own_1","own_99"],"pairHints":true,"shufflePairs":false,"repsChallenge":false,"cueVoice":"SCREEN","paceSec":4}}"""
+        val g = GameCode.decode(CodeText.encode(GameCode.PREFIX, json.toByteArray()))!!
+        val one = g.own.single()
+        assertEquals(CustomMoves.NAME_MAX, one.name.length)
+        assertEquals(CustomMoves.LINE_MAX, one.line.length)
+        assertEquals(Effort.LOWER, one.effort)
+        assertEquals(listOf(SlotDefaults.moves[0], "own_0", SlotDefaults.moves[2]), g.setup.moves)
+    }
+
     // ---- The webpage: web/game-designer.html
 
     private val page = File("../web/game-designer.html")
+
+    private fun groupOf(e: ExerciseEntry) = when {
+        e.category == "stretching" -> "Stretches"
+        e.primaryMuscles.firstOrNull() in setOf("quadriceps", "hamstrings", "glutes", "calves", "adductors", "abductors") -> "Legs and hips"
+        e.primaryMuscles.firstOrNull() in setOf("abdominals", "lower back") -> "Core and back"
+        else -> "Arms, chest and shoulders"
+    }
 
     /** What the page needs to know about the app. Written here once, so the two can't drift apart unnoticed. */
     private fun facts(): JsonObject = buildJsonObject {
@@ -205,7 +273,13 @@ class GameCodeTest {
             Game.entries.forEach { g -> add(buildJsonObject { put("id", g.name); put("title", g.title); put("group", g.group.name); put("detail", g.detail); put("challenge", g.challenge); put("voiceOnly", g.canBeVoiceOnly) }) }
         })
         put("moves", buildJsonArray {
-            (RehabSet.all + AdaptiveSet.all).distinctBy { it.id }.forEach { m -> add(buildJsonObject { put("id", m.id); put("name", m.name); put("line", m.line); put("seated", m.seatedOption); put("effort", m.effort.word) }) }
+            val group = entries.associate { "db_${it.id}" to groupOf(it) }
+            everyMove.forEach { m ->
+                add(buildJsonObject {
+                    put("id", m.id); put("name", m.name); put("line", m.line); put("seated", m.seatedOption); put("effort", m.effort.word)
+                    put("gentle", m.minLevel == MoveLevel.GENTLE); put("kit", m.equipment.ordinal); put("group", group[m.id] ?: "Tandem rehab set")
+                })
+            }
         })
         put("colors", buildJsonArray { KeyColor.entries.forEach { c -> add(buildJsonObject { put("word", c.word); put("fill", "#%06X".format(c.argb and 0xFFFFFF)); put("shade", "#%06X".format(c.shade and 0xFFFFFF)); put("pattern", c.pattern.word) }) } })
         fun words(list: List<String>) = buildJsonArray { list.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
@@ -242,9 +316,10 @@ class GameCodeTest {
             val g = GameCode.decode(o.getValue("code").jsonPrimitive.content)
             assertNotNull(o.toString(), g)
             assertEquals(o.getValue("name").jsonPrimitive.content, g!!.name)
-            assertEquals(o.getValue("words").jsonArray.map { it.jsonPrimitive.content }, GameStory.tell(g.setup, moveName = ::nameOf).map { it.text })
+            assertEquals(o.getValue("words").jsonArray.map { it.jsonPrimitive.content }, GameStory.tell(g.setup) { g.ownMoves[it]?.name ?: nameOf(it) }.map { it.text })
             // The QR picture the page draws holds the game's link.
             val rows = o.getValue("qr").jsonArray.map { it.jsonPrimitive.content }
+            o["own"]?.let { own -> assertEquals(own.jsonArray.map { it.jsonPrimitive.content }.toSet(), g.own.map { "${it.name}|${it.line}|${it.seated}|${it.effort}|${it.seatedLine}" }.toSet()) }
             val bits = BitMatrix(rows.size).apply { rows.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c == '1') set(x, y) } } }
             val link = Decoder().decode(bits).text
             assertEquals(GameLink.forQr(o.getValue("code").jsonPrimitive.content), link)

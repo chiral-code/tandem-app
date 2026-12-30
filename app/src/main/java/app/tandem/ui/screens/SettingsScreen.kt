@@ -31,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,8 @@ import app.tandem.ui.components.PlainSwitchRow
 import app.tandem.ui.components.rememberFoldGroup
 import app.tandem.ui.components.Note
 import app.tandem.ui.components.Page
+import app.tandem.core.log.LogData
+import app.tandem.core.log.LogPart
 import app.tandem.ui.components.SecondaryButton
 import app.tandem.ui.components.SectionTitle
 import app.tandem.ui.components.SoftCard
@@ -82,6 +86,7 @@ private enum class SettingsRow(val title: String, val group: String) {
     ABOUT("About you", "You and your data"),
     PROGRAM("Programs and clinicians", "You and your data"),
     COPY("Save or move your data", "You and your data"),
+    CLEAR_LOG("Clear my log", "You and your data"),
     PRIVACY("Privacy", "You and your data"),
 }
 
@@ -94,6 +99,8 @@ fun SettingsScreen(
     onChange: ((Settings) -> Settings) -> Unit,
     onCredits: () -> Unit,
     onDeleteAll: () -> Unit,
+    log: LogData = LogData(),
+    onClearLog: (Set<LogPart>) -> Unit = {},
     onCueTour: (() -> Unit)? = null,
     onPrivacy: () -> Unit = {},
     onSetUpAgain: () -> Unit = {},
@@ -116,7 +123,7 @@ fun SettingsScreen(
                 rows.forEach { row ->
                     FoldRow(
                         row.title,
-                        settingsSummary(row, settings, program),
+                        if (row == SettingsRow.CLEAR_LOG) LogPart.words(LogPart.inside(log), log).ifEmpty { "Nothing in it" } else settingsSummary(row, settings, program),
                         folds.isOpen(row.name),
                         onToggle = { folds.toggle(row.name) },
                         modifier = folds.track(row.name),
@@ -135,6 +142,7 @@ fun SettingsScreen(
                             SettingsRow.ABOUT -> AboutPanel(settings, onChange)
                             SettingsRow.PROGRAM -> ProgramPanel(program, moves, onUseProgram, onClinic)
                             SettingsRow.COPY -> BackupPanel(onSaveCopy, onBringBack)
+                            SettingsRow.CLEAR_LOG -> ClearLogPanel(log, settings.protectEnergy, onClearLog, onSaveCopy)
                             SettingsRow.PRIVACY -> PrivacyPanel(onPrivacy, onCredits, onCueTour, onDelete = { confirmDelete = true })
                         }
                     }
@@ -157,6 +165,7 @@ fun SettingsScreen(
 
 /** What a folded row says is set now. */
 private fun settingsSummary(row: SettingsRow, s: Settings, program: Program?): String = when (row) {
+    SettingsRow.CLEAR_LOG -> "" // counted from the log itself
     SettingsRow.HEART -> heartSummary(s, program?.limits ?: app.tandem.core.program.ProgramLimits.NONE)
     SettingsRow.PROGRAM -> if (program == null) "No limits set" else "A program sets some limits"
     SettingsRow.MOVING -> abilitiesSummary(s.moveAbilities)
@@ -318,6 +327,45 @@ private fun PrivacyPanel(onPrivacy: () -> Unit, onCredits: () -> Unit, onCueTour
     // Debug builds only: for screen recordings that go through a flash checker.
     if (onCueTour != null) SecondaryButton("Cue tour (debug build)", onCueTour)
     SecondaryButton("Delete all my data", onDelete)
+}
+
+/** Clears the log, or only parts of it. Asks once more first, with what will go and how much. */
+@Composable
+private fun ClearLogPanel(log: LogData, protecting: Boolean, onClear: (Set<LogPart>) -> Unit, onSaveCopy: () -> Unit) {
+    val inside = LogPart.inside(log)
+    var kept by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var cleared by rememberSaveable { mutableStateOf("") }
+    val picked = inside.filter { it.name !in kept }
+    if (cleared.isNotEmpty()) Text(cleared, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (inside.isEmpty()) {
+        if (cleared.isEmpty()) Note("Your log is empty. There is nothing to clear.")
+        return
+    }
+    Note("For a fresh start, such as after trying Tandem out. Pick what to clear. Your games, exercises and settings stay.")
+    Pills {
+        inside.forEach { p ->
+            Pill("${p.title} (${p.count(log)})", p in picked, { cleared = ""; kept = if (p.name in kept) kept - p.name else kept + p.name }, spoken = LogPart.words(listOf(p), log))
+        }
+    }
+    SecondaryButton("Save a copy first", onSaveCopy)
+    SecondaryButton("Clear these", { asking = true }, enabled = picked.isNotEmpty())
+
+    if (asking && picked.isNotEmpty()) {
+        val words = LogPart.words(picked, log)
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Clear this from your log?") },
+            text = {
+                Text(
+                    "This deletes $words from this phone. It can't be undone. A copy you saved stays where you put it." +
+                        if (protecting && LogPart.SESSIONS in picked) " Protect my energy will count its quiet days again from today." else "",
+                )
+            },
+            confirmButton = { TextButton(onClick = { asking = false; cleared = "Cleared: $words."; kept = emptyList(); onClear(picked.toSet()) }) { Text("Clear") } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep my log") } },
+        )
+    }
 }
 
 /** An accent swatch with its name written under it. */

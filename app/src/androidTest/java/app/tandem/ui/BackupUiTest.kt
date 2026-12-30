@@ -53,6 +53,7 @@ class BackupUiTest : UiTestBase() {
     private fun type(label: String, text: String) {
         waitFor(label)
         rule.onNode(hasSetTextAction() and hasText(label)).performTextReplacement(text)
+        closeKeyboard()
     }
 
     private fun addALittleLog() = runBlocking {

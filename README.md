@@ -93,7 +93,7 @@ Set up a game on the [game designer page](https://chiral-code.github.io/tandem-a
 <p align="center">
   <img src="docs/images/loaded-title.webp" width="230" alt="A game opened from a QR code: its name, Kitchen counter, and one big round Start button.">
   &nbsp;&nbsp;
-  <img src="docs/images/loaded-game.webp" width="230" alt="The same game in sentences. Teal circle means Marching in place, 1 rep. Underlined words can be changed.">
+  <img src="docs/images/loaded-game.webp" width="230" alt="The same game in sentences. Purple circle means Marching in place, 1 rep. Underlined words can be changed.">
 </p>
 
 ## For clinicians
